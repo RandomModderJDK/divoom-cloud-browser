@@ -1,4 +1,3 @@
-
 #
 # Pixoo 64 Advanced Tools by Doug Farmer (v3.1)
 #
@@ -57,6 +56,7 @@ import warnings
 # This MUST be set before cv2 is imported to prevent console spam
 os.environ["OPENCV_LOG_LEVEL"] = "OFF"
 
+import traceback
 import cv2
 import feedparser
 import requests
@@ -144,12 +144,13 @@ current_lyrics = None
 
 # Cloud Gallery state variables
 DIV_BASE_URL = "https://app.divoom-gz.com"
+DIV_BASE_OLD_URL = "https://appin.divoom-gz.com"
 DIV_FILE_URL = "https://f.divoom-gz.com"
 DIV_GET_COMMENTS_ENDPOINT = "https://app.divoom-gz.com/Comment/GetCommentListV3"
 GALLERY_THUMBNAILS = {} 
 
 # --- Divoom Cloud Auth Variables ---
-DIV_USER_ID = "0"
+DIV_USER_ID = 0
 DIV_TOKEN = "" 
 DIV_LOGIN_EMAIL = ""
 DIV_LOGIN_PASSWORD = ""
@@ -168,14 +169,12 @@ filter_options = {
 # ============================================================================
 
 class PixelBean(object):
-    def __init__(self, total_frames, speed, row_count, column_count, frames_data):
+    def __init__(self, total_frames, speed, height, width, frames_data):
         self._total_frames = total_frames
         self._speed = speed
-        self._row_count = row_count
-        self._column_count = column_count
         self._frames_data = frames_data # List of numpy arrays
-        self._width = column_count * 16
-        self._height = row_count * 16
+        self._width = width
+        self._height = height
 
     @property
     def total_frames(self): return self._total_frames
@@ -194,6 +193,7 @@ class PixelBean(object):
         return img
 
 class FileFormat(Enum):
+    OLD_PIC = 1
     PIC_MULTIPLE = 17
     ANIM_SINGLE = 9  
     ANIM_MULTIPLE = 18  
@@ -214,10 +214,8 @@ class BaseDecoder(object):
         cipher = AES.new(self.AES_SECRET_KEY.encode('utf8'), AES.MODE_CBC, self.AES_IV)
         return cipher.decrypt(data)
 
-    def _compact(self, frames_data, total_frames, row_count=1, column_count=1):
-        frame_size = row_count * column_count * 16 * 16 * 3
-        width = column_count * 16
-        height = row_count * 16
+    def _compact(self, frames_data, total_frames, height=16, width=16):
+        frame_size = width * height * 3
         frames_arrays = []
 
         for frame_data in frames_data:
@@ -227,21 +225,49 @@ class BaseDecoder(object):
 
             while pos < frame_size and pos + 3 <= len(frame_data):
                 r, g, b = unpack('BBB', frame_data[pos : pos + 3])
-                real_x = x + (grid_x * 16)
-                real_y = y + (grid_y * 16)
+                real_x = x + grid_x
+                real_y = y + grid_y
                 if real_y < height and real_x < width:
                     frame_array[real_y, real_x] = [r, g, b]
 
                 x += 1
                 pos += 3
-                if (pos // 3) % 16 == 0:
+                if (pos // 3) % width == 0:
                     x = 0; y += 1
-                if (pos // 3) % 256 == 0:
-                    x = 0; y = 0; grid_x += 1
-                    if grid_x == row_count:
-                        grid_x = 0; grid_y += 1
+                if (pos // 3) % (width*height) == 0:
+                    x = 0; y = 0; grid_x += width
+                    if grid_x == width:
+                        grid_x = 0; grid_y += height
             frames_arrays.append(frame_array)
         return frames_arrays
+
+
+class OldPicDecoder(BaseDecoder):
+    def decode(self):
+        content = self._fp.read()
+        pixels = 11
+        bytes_per_frame = 363
+        if len(content) > 4356 or len(content) % 363 != 0:
+            pixels = 16
+            bytes_per_frame = 768
+
+        if len(content) % bytes_per_frame != 0:
+            raise Exception("byte array length does not match subByte array lenth")
+
+        # this must be exactly one frame
+        total_frames = [content]
+
+        #content = b'\x00' + self._fp.read()
+        #encrypted_data = bytearray(len(content) - 4)
+        #for i in range(len(content)):
+        #    if i - 4 >= 0: encrypted_data[i - 4] = content[i]
+
+        #speed = unpack('>H', content[2:4])[0]
+        #decrypted_data = self._decrypt_aes(encrypted_data)
+        #total_frames = len(decrypted_data) // 768
+        #frames_data = [decrypted_data[i*768 : (i+1)*768] for i in range(total_frames)]
+        return PixelBean(1, 200, pixels, pixels, self._compact(total_frames, 1, height=pixels, width=pixels))
+
 
 class AnimSingleDecoder(BaseDecoder):
     def decode(self):
@@ -254,7 +280,7 @@ class AnimSingleDecoder(BaseDecoder):
         decrypted_data = self._decrypt_aes(encrypted_data)
         total_frames = len(decrypted_data) // 768
         frames_data = [decrypted_data[i*768 : (i+1)*768] for i in range(total_frames)]
-        return PixelBean(total_frames, speed, 1, 1, self._compact(frames_data, total_frames))
+        return PixelBean(total_frames, speed, 16, 16, self._compact(frames_data, total_frames))
 
 class AnimMultiDecoder(BaseDecoder):
     def decode(self):
@@ -274,7 +300,7 @@ class AnimMultiDecoder(BaseDecoder):
                  raise Exception("LZO library missing (pip install lzallright)")
             pos += frame_size
             frames_data.append(frame_data)
-        return PixelBean(total_frames, speed, row_count, column_count, self._compact(frames_data, total_frames, row_count, column_count))
+        return PixelBean(total_frames, speed, height, height, self._compact(frames_data, total_frames, height, width))
 
 class PicMultiDecoder(BaseDecoder):
     def decode(self):
@@ -287,7 +313,7 @@ class PicMultiDecoder(BaseDecoder):
             frame_data = self._lzo.decompress(data[:length], uncompressed_frame_size)
         else:
              raise Exception("LZO library missing (pip install lzallright)")
-        return PixelBean(1, 40, row_count, column_count, self._compact([frame_data], 1, row_count, column_count))
+        return PixelBean(1, 40, height, width, self._compact([frame_data], 1, height, width))
 
 class AnimMulti64Decoder(BaseDecoder):
     """Decoder for 64x64 0x0C Format 26."""
@@ -352,7 +378,7 @@ class AnimMulti64Decoder(BaseDecoder):
             size = unpack('>I', size_bytes)[0]
             frame_data = self._decode_frame_data(self._fp.read(size))
             frames_data.append(frame_data)
-        return PixelBean(total_frames, speed, row_count, column_count, self._compact(frames_data, total_frames, row_count, column_count))
+        return PixelBean(total_frames, speed, row_count*16, column_count*16, self._compact(frames_data, total_frames, row_count*16, column_count*16))
 
 class PixelBeanDecoder(object):
     @staticmethod
@@ -368,7 +394,9 @@ class PixelBeanDecoder(object):
                 logging.warning(f"Unsupported file format ID: {file_format}")
                 return None
 
-            if fmt == FileFormat.ANIM_SINGLE: return AnimSingleDecoder(fp).decode()
+            # or fmt == FileFormat.OLD_PIC2
+            if fmt == FileFormat.OLD_PIC : return OldPicDecoder(fp).decode()
+            elif fmt == FileFormat.ANIM_SINGLE: return AnimSingleDecoder(fp).decode()
             elif fmt == FileFormat.ANIM_MULTIPLE: return AnimMultiDecoder(fp).decode()
             elif fmt == FileFormat.PIC_MULTIPLE: return PicMultiDecoder(fp).decode()
             elif fmt == FileFormat.ANIM_MULTIPLE_64:
@@ -388,6 +416,7 @@ class PixelBeanDecoder(object):
                 return None
         except Exception as e:
             logging.error(f"Decoding error: {e}")
+            logging.error(traceback.format_exc())
             return None
 
 # ============================================================================
@@ -1168,7 +1197,7 @@ def divoom_cloud_login(email: str, password: str) -> bool:
         data = r.json()
 
         if data.get("ReturnCode") == 0:
-            DIV_USER_ID = str(data.get("UserId", "0"))
+            DIV_USER_ID = data.get("UserId", 0)
             DIV_TOKEN = data.get("Token", "") # Session Token
             logging.info(f"Divoom Cloud Login successful for UserID: {DIV_USER_ID}")
             return True
@@ -1180,39 +1209,62 @@ def divoom_cloud_login(email: str, password: str) -> bool:
         logging.error(f"Divoom Cloud connection failed: {e}")
         return False
 
-def fetch_cloud_gallery_list(page=1, per_page=24, sort_type=0, file_size=0):
+
+class CloudGalleryCategory(Enum):
+    OWN_UPLOADS = 0
+    DIVOOM = 1  # regular cloud
+    POPULAR = 2
+    NEW = 3
+
+
+# This is used for the timebox mini and timebox (maybe also timebox evo idk)
+# 0 means 11px and 1 means 16px
+def fetch_cloud_gallery_list_v1(page=1, per_page=24, category: CloudGalleryCategory = CloudGalleryCategory.NEW,
+                                file_size=0):
     global DIV_USER_ID, DIV_TOKEN
-    
-    url = f"{DIV_BASE_URL}/GetCategoryFileListV2"
+
+    url = f"{DIV_BASE_OLD_URL}/GetCategoryFileList"
 
     start_num = ((page - 1) * per_page) + 1
     end_num = start_num + per_page - 1
-    
-    size_val = str(file_size) if file_size > 0 else "63"
+
+    # 0 means 11px and 1 means 16px
+    if file_size == 0:
+        size_val = 0
+    elif file_size == 1:
+        size_val = 1
+    else:
+        logging.error(f"This pixel length ({file_size}) does not exist in the old cloud model")
+        return [], 1
 
     payload = {
-        "StartNum": str(start_num), "EndNum": str(end_num), 
-        "Classify": "18", "FileType": "5", "FileSort": str(sort_type), 
-        "FileSize": size_val,
-        "Version": "12", "RefreshIndex": "0",
-        "UserId": DIV_USER_ID, "Token": DIV_TOKEN
+        "Category": category.value,
+        "Command": "GetCategoryFileList",
+        "DeviceId": 0,
+        "EndNum": end_num,
+        "FileSize": size_val,  # 0 for 11px and 1 for 16px
+        "FileType": 5,  # there are more values but for timebox mini irrelevant
+        "StartNum": start_num,
+        "Token": DIV_TOKEN,
+        "UserId": DIV_USER_ID
     }
-    
-    headers = {'User-Agent': 'Aurabox/3.1.10 (iPad; iOS 14.8; Scale/2.00)'}
+
+    headers = {'Connection': 'close', 'Content-Type': 'application/json; charset=utf-8', 'User-Agent': 'okhttp/3.12.13',
+               'Accept-Encoding': 'gzip'}
     try:
-        logging.info(f"Fetching Page {page} (Start:{start_num}-End:{end_num})...")
+        logging.info(f"Fetching (old cloud) Page {page} (Start:{start_num}-End:{end_num})...")
         r = requests.post(url, json=payload, headers=headers, timeout=10)
         data = r.json()
-        
+
         if data.get("ReturnCode") == 0:
             file_list = data.get("FileList", [])
-            
+
             if len(file_list) >= per_page:
-                total_pages = page + 1 
+                total_pages = page + 1
             else:
                 # Less than 24 items means we reached the end.
                 total_pages = page
-            
+
             return file_list, total_pages
         else:
             logging.error(f"API Error: {data.get('ReturnMessage')}")
@@ -1221,10 +1273,53 @@ def fetch_cloud_gallery_list(page=1, per_page=24, sort_type=0, file_size=0):
         logging.error(f"Fetch error: {e}")
         return [], 1
 
+
+def fetch_cloud_gallery_list_v2(page=1, per_page=24, sort_type=0, file_size=0):
+    global DIV_USER_ID, DIV_TOKEN
+
+    url = f"{DIV_BASE_URL}/GetCategoryFileListV2"
+
+    start_num = ((page - 1) * per_page) + 1
+    end_num = start_num + per_page - 1
+
+    size_val = str(file_size) if file_size > 0 else "63"
+
+    payload = {
+        "StartNum": str(start_num), "EndNum": str(end_num),
+        "Classify": "18", "FileType": "5", "FileSort": str(sort_type),
+        "FileSize": size_val,
+        "Version": "12", "RefreshIndex": "0",
+        "UserId": DIV_USER_ID, "Token": DIV_TOKEN
+    }
+
+    headers = {'User-Agent': 'Aurabox/3.1.10 (iPad; iOS 14.8; Scale/2.00)'}
+    try:
+        logging.info(f"Fetching Page {page} (Start:{start_num}-End:{end_num})...")
+        r = requests.post(url, json=payload, headers=headers, timeout=10)
+        data = r.json()
+
+        if data.get("ReturnCode") == 0:
+            file_list = data.get("FileList", [])
+
+            if len(file_list) >= per_page:
+                total_pages = page + 1
+            else:
+                # Less than 24 items means we reached the end.
+                total_pages = page
+
+            return file_list, total_pages
+        else:
+            logging.error(f"API Error: {data.get('ReturnMessage')}")
+            return [], 1
+    except Exception as e:
+        logging.error(f"Fetch error: {e}")
+        return [], 1
+
+
 def download_and_decode_pixel_bean(file_id):
     url = f"{DIV_FILE_URL}/{file_id}"
     try:
-        resp = requests.get(url, timeout=15, stream=True) 
+        resp = requests.get(url, timeout=15, stream=True)
         if resp.status_code == 200:
             fp = io.BytesIO(resp.content)
             # Attempt to decode using the integrated decoder
@@ -1237,22 +1332,23 @@ def download_and_decode_pixel_bean(file_id):
         logging.error(f"Error downloading/decoding ID {file_id}: {e}")
         return None
 
+
 def display_cloud_artwork_task(file_id, filename):
     stop_all_activity()
     app.gallery_status_label.configure(text=f"Status: Switching to '{filename}'...")
-    
+
     time.sleep(0.5)
-    
+
     app.gallery_status_label.configure(text=f"Status: Downloading '{filename}'...")
-    
+
     # Download
     pixel_bean = download_and_decode_pixel_bean(file_id)
-    
+
     if pixel_bean and pixoo_upload:
         try:
             total = pixel_bean.total_frames
             app.gallery_status_label.configure(text=f"Status: Processing {total} frames...")
-            
+
             # 4. Decode all frames into a list
             frames = []
             needs_resize = (pixel_bean.width != 64) or (pixel_bean.height != 64)
@@ -1262,46 +1358,47 @@ def display_cloud_artwork_task(file_id, filename):
                     frames.append(img.resize((64, 64), Image.Resampling.NEAREST))
                 else:
                     frames.append(img)
-            
+
             if not frames:
                 app.gallery_status_label.configure(text="Status: No frames decoded.", text_color="red")
                 return
 
             # 5. Set the active flag and upload the animation
-            gif_active.set() 
-            
+            gif_active.set()
+
             if total > 1:
                 # Animation: Use send_images()
-                frame_duration_ms = max(30, pixel_bean.speed) # Divoom speed is in ms
-                
+                frame_duration_ms = max(30, pixel_bean.speed)  # Divoom speed is in ms
+
                 app.gallery_status_label.configure(text=f"Status: Uploading {total} frames...")
                 pixoo_upload.send_images(frames, speed=frame_duration_ms)
                 app.gallery_status_label.configure(text=f"Status: Playing '{filename}'")
-                
+
             else:
                 # Static Image: Use send_image()
                 pixoo_upload.send_image(frames[0])
                 app.gallery_status_label.configure(text=f"Status: Displaying '{filename}'")
-            
+
             # Update the local preview with the first frame
             update_preview_label(frames[0])
-                
+
         except Exception as e:
             logging.error(f"Display error: {e}")
             app.gallery_status_label.configure(text="Status: Error displaying image.", text_color="red")
     else:
         app.gallery_status_label.configure(text="Status: Download/Decode Failed.", text_color="red")
-        
+
+
 def fetch_artwork_comments(gallery_id):
     """Fetches all comments for a given gallery ID."""
     global DIV_USER_ID, DIV_TOKEN
-    if not DIV_TOKEN or DIV_USER_ID == "0":
+    if not DIV_TOKEN or DIV_USER_ID == 0:
         return ["Please log in to fetch comments."]
 
     all_comments = []
     page = 1
     per_page = 20
-    
+
     while True:
         start_num = ((page - 1) * per_page) + 1
         end_num = start_num + per_page - 1
@@ -1313,21 +1410,22 @@ def fetch_artwork_comments(gallery_id):
             "Token": DIV_TOKEN,
             "UserId": DIV_USER_ID
         }
-        
+
         try:
-            r = requests.post(DIV_GET_COMMENTS_ENDPOINT, json=payload, headers={'User-Agent': 'Aurabox/3.1.10'}, timeout=10)
+            r = requests.post(DIV_GET_COMMENTS_ENDPOINT, json=payload, headers={'User-Agent': 'Aurabox/3.1.10'},
+                              timeout=10)
             data = r.json()
 
             if data.get("ReturnCode") == 0:
                 comment_list = data.get("CommentList", [])
                 if not comment_list:
                     break  # No more comments
-                
+
                 for comment in comment_list:
                     user = comment.get("UserName", "User")
                     text = comment.get("Content", "")
                     all_comments.append(f"{user}:\n{text}")
-                
+
                 page += 1
             else:
                 logging.error(f"Failed to fetch comments: {data.get('ReturnMessage')}")
@@ -1338,78 +1436,80 @@ def fetch_artwork_comments(gallery_id):
 
     if not all_comments:
         return ["No comments found."]
-        
+
     return all_comments
-    
+
+
 def fetch_artwork_likes(self, gallery_id):
-        """Fetches all users who liked a given gallery ID."""
-        global DIV_USER_ID, DIV_TOKEN
-        if not DIV_TOKEN or DIV_USER_ID == "0":
-            return ["Please log in to fetch likes."]
+    """Fetches all users who liked a given gallery ID."""
+    global DIV_USER_ID, DIV_TOKEN
+    if not DIV_TOKEN or DIV_USER_ID == 0:
+        return ["Please log in to fetch likes."]
 
-        all_likes = []
-        page = 1
-        per_page = 20
-        
-        LIKES_ENDPOINT = "https://app.divoom-gz.com/Cloud/GetLikeUserList"
+    all_likes = []
+    page = 1
+    per_page = 20
 
-        while True:
-            start_num = ((page - 1) * per_page) + 1
-            end_num = start_num + per_page - 1
+    LIKES_ENDPOINT = "https://app.divoom-gz.com/Cloud/GetLikeUserList"
 
-            payload = {
-                "StartNum": str(start_num),
-                "EndNum": str(end_num),
-                "GalleryId": str(gallery_id),
-                "Token": DIV_TOKEN,
-                "UserId": DIV_USER_ID
-            }
-            
-            try:
-                r = requests.post(LIKES_ENDPOINT, json=payload, headers={'User-Agent': 'Aurabox/3.1.10'}, timeout=10)
-                data = r.json()
+    while True:
+        start_num = ((page - 1) * per_page) + 1
+        end_num = start_num + per_page - 1
 
-                if data.get("ReturnCode") == 0:
-                    user_list = data.get("UserList", [])
-                    if not user_list:
-                        break  # No more likes
-                    
-                    for user in user_list:
-                        user_name = user.get("UserName", "User")
-                        level = user.get("Level", 0)
-                        all_likes.append(f"• {user_name} (Level {level})")
-                    
-                    page += 1
-                else:
-                    logging.error(f"Failed to fetch likes: {data.get('ReturnMessage')}")
-                    break
-            except Exception as e:
-                logging.error(f"Error fetching likes: {e}")
-                return [f"Error fetching likes: {e}"]
+        payload = {
+            "StartNum": str(start_num),
+            "EndNum": str(end_num),
+            "GalleryId": str(gallery_id),
+            "Token": DIV_TOKEN,
+            "UserId": DIV_USER_ID
+        }
 
-        if not all_likes:
-            return ["No likes found."]
-            
-        return all_likes
+        try:
+            r = requests.post(LIKES_ENDPOINT, json=payload, headers={'User-Agent': 'Aurabox/3.1.10'}, timeout=10)
+            data = r.json()
+
+            if data.get("ReturnCode") == 0:
+                user_list = data.get("UserList", [])
+                if not user_list:
+                    break  # No more likes
+
+                for user in user_list:
+                    user_name = user.get("UserName", "User")
+                    level = user.get("Level", 0)
+                    all_likes.append(f"• {user_name} (Level {level})")
+
+                page += 1
+            else:
+                logging.error(f"Failed to fetch likes: {data.get('ReturnMessage')}")
+                break
+        except Exception as e:
+            logging.error(f"Error fetching likes: {e}")
+            return [f"Error fetching likes: {e}"]
+
+    if not all_likes:
+        return ["No likes found."]
+
+    return all_likes
+
 
 def _animate_gif_on_label(label_widget, frames, delay_ms):
     """Internal helper to animate a list of PIL frames on a CTkLabel."""
     try:
         frame_idx = 0
-        
-        while True: # This loop will be broken when the label is destroyed
+
+        while True:  # This loop will be broken when the label is destroyed
             frame_image = frames[frame_idx]
-            
+
             # Convert PIL image to PhotoImage
             photo_image = ImageTk.PhotoImage(frame_image)
-            
+
             # Update the label's image
             # We use .after() to ensure this runs on the main GUI thread
             label_widget.after(0, lambda w=label_widget, img=photo_image: w.configure(image=img))
-            
+
             # Store a reference to avoid garbage collection
-            label_widget.image = photo_image 
-            
+            label_widget.image = photo_image
+
             frame_idx = (frame_idx + 1) % len(frames)
             time.sleep(delay_ms / 1000.0)
     except Exception:
@@ -1418,7 +1518,9 @@ def _animate_gif_on_label(label_widget, frames, delay_ms):
 
     # --- Bottom Button ---
     display_button = customtkinter.CTkButton(details_window, text="Display on Pixoo", height=40,
-                                             command=lambda f_id=file_id, f_name=file_name: threading.Thread(target=display_cloud_artwork_task, args=(f_id, f_name), daemon=True).start())
+                                             command=lambda f_id=file_id, f_name=file_name: threading.Thread(
+                                                 target=display_cloud_artwork_task, args=(f_id, f_name),
+                                                 daemon=True).start())
     display_button.grid(row=3, column=0, padx=10, pady=10, sticky="ew")
 
     # --- BACKGROUND LOADING THREAD ---
@@ -1431,22 +1533,28 @@ def _animate_gif_on_label(label_widget, frames, delay_ms):
                 # Resize frames for the 256x256 preview label
                 img = pixel_bean.get_frame_image(i).resize((256, 256), Image.Resampling.NEAREST)
                 frames.append(img)
-            
+
             # Start the animation thread
-            threading.Thread(target=_animate_gif_on_label, args=(gif_preview_label, frames, pixel_bean.speed), daemon=True).start()
+            threading.Thread(target=_animate_gif_on_label, args=(gif_preview_label, frames, pixel_bean.speed),
+                             daemon=True).start()
         elif pixel_bean:
             img = pixel_bean.get_frame_image(1).resize((256, 256), Image.Resampling.NEAREST)
             ctk_img = customtkinter.CTkImage(light_image=img, dark_image=img, size=(256, 256))
             gif_preview_label.configure(image=ctk_img, text="")
 
         # 2. Fetch Comments
-        comments_frame.after(0, lambda: customtkinter.CTkLabel(comments_frame, text="Loading comments...").pack(anchor="w", padx=5, pady=2))
+        comments_frame.after(0,
+                             lambda: customtkinter.CTkLabel(comments_frame, text="Loading comments...").pack(anchor="w",
+                                                                                                             padx=5,
+                                                                                                             pady=2))
         comments = fetch_artwork_comments(gallery_id)
-        
+
         # Clear "loading" and add comments
         comments_frame.after(0, lambda: [widget.destroy() for widget in comments_frame.winfo_children()])
         for comment in comments:
-            comments_frame.after(0, lambda c=comment: customtkinter.CTkLabel(comments_frame, text=c, wraplength=500, justify="left", anchor="w").pack(anchor="w", fill="x", padx=5, pady=5))
+            comments_frame.after(0, lambda c=comment: customtkinter.CTkLabel(comments_frame, text=c, wraplength=500,
+                                                                             justify="left", anchor="w").pack(
+                anchor="w", fill="x", padx=5, pady=5))
 
     # Start the background loading
     threading.Thread(target=load_details_task, daemon=True).start()
@@ -1482,7 +1590,8 @@ def ai_image_generation_task(prompt, use_pixel_style, use_hd):
             update_preview_label(processed)
             app.ai_status_label.configure(text="Status: Done!")
         else:
-            messagebox.showerror("API Error", f"Failed to generate image. Status code: {response.status_code}\n{response.text}")
+            messagebox.showerror("API Error",
+                                 f"Failed to generate image. Status code: {response.status_code}\n{response.text}")
             app.ai_status_label.configure(text="Status: Error")
 
     except requests.exceptions.RequestException as e:
@@ -1522,6 +1631,7 @@ def webcam_slideshow_task(interval_s, shuffle):
 
     logging.info("Webcam slideshow finished.")
 
+
 def get_lyrics_threaded(artist, track):
     global current_lyrics
     logging.info(f"Searching lyrics for {track} by {artist}")
@@ -1557,15 +1667,15 @@ def get_lyrics(artist, track):
         for line in lrc_text.splitlines():
             if line.strip().startswith('[') and ']' in line:
                 try:
-                    time_str = line[line.find('[')+1:line.find(']')]
-                    lyric_str = line[line.find(']')+1:].strip()
+                    time_str = line[line.find('[') + 1:line.find(']')]
+                    lyric_str = line[line.find(']') + 1:].strip()
                     if not lyric_str: continue
 
                     minutes, seconds = map(float, time_str.split(':'))
                     total_ms = int((minutes * 60 + seconds) * 1000)
                     parsed_lyrics.append((total_ms, lyric_str))
                 except ValueError:
-                    continue # Skip invalid lines
+                    continue  # Skip invalid lines
         return sorted(parsed_lyrics)
     except requests.RequestException as e:
         logging.error(f"Network error while fetching lyrics: {e}")
@@ -1573,6 +1683,7 @@ def get_lyrics(artist, track):
     except Exception as e:
         logging.error(f"Failed to get or parse lyrics: {e}")
         return None
+
 
 def spotify_task():
     global sp, current_spotify_track_id, current_lyrics, lyrics_scroll_pos
@@ -1619,14 +1730,14 @@ def spotify_task():
             # --- Drawing ---
             img = Image.new('RGB', (64, 64), 'black')
             draw = ImageDraw.Draw(img)
-            
+
             # Album Art Background
             art_url = item['album']['images'][0]['url']
             art_response = requests.get(art_url)
             art_image = Image.open(io.BytesIO(art_response.content)).convert("RGB")
             art_processed = art_image.resize((64, 64), Image.Resampling.LANCZOS)
-            img.paste(art_processed, (0,0))
-            
+            img.paste(art_processed, (0, 0))
+
             # Dark overlay for readability
             overlay = Image.new('RGBA', (64, 64), (0, 0, 0, 150))
             img.paste(overlay, (0, 0), mask=overlay)
@@ -1646,7 +1757,7 @@ def spotify_task():
             if bar_width > 0:
                 draw.rectangle([1, 62, 1 + bar_width, 63], fill="#1DB954")
 
-             # Lyrics
+            # Lyrics
             if app.spotify_show_lyrics_var.get() and current_lyrics:
                 current_line = ""
                 for ts, text in current_lyrics:
@@ -1657,7 +1768,7 @@ def spotify_task():
 
                 if current_line:
                     wrapped_lyrics = text_wrap(current_line, spotify_font, 62)
-                    
+
                     draw.text((2, 44), wrapped_lyrics, font=spotify_font, fill="white", spacing=1)
 
             if pixoo: pixoo.draw_image(img); pixoo.push()
@@ -1666,7 +1777,7 @@ def spotify_task():
 
         except spotipy.exceptions.SpotifyException as e:
             logging.error(f"Spotify API error: {e}")
-            if e.http_status == 401: # Unauthorized
+            if e.http_status == 401:  # Unauthorized
                 app.after(0, lambda: app.update_spotify_status("Token expired, re-authenticating...", "orange"))
                 app.after(0, app.handle_spotify_auth, True)
                 time.sleep(5)
@@ -1675,8 +1786,9 @@ def spotify_task():
         except Exception as e:
             logging.error(f"Unexpected error in spotify_task: {e}")
             time.sleep(5)
-            
+
     logging.info("Spotify task stopped.")
+
 
 class App(customtkinter.CTk):
     def __init__(self):
@@ -1704,39 +1816,40 @@ class App(customtkinter.CTk):
         self.create_all_content_frames()
 
         self.select_frame_by_name("credits")
-        
+
         # Internal state for pagination
         self.current_gallery_page = 1
         self.total_gallery_pages = 1
-        self.artwork_thumbnails = {} 
-
+        self.artwork_thumbnails = {}
 
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
 
         self.after(100, self.populate_audio_devices)
         self.after(200, self.start_webcam_discovery)
-        
+
         # Auto-connect and auto-auth on startup
         if DEFAULT_PIXOO_IP:
             threading.Thread(target=self.on_connect_button_click, args=(True,), daemon=True).start()
         if spotify_refresh_token and DEFAULT_SPOTIFY_CLIENT_ID:
             self.after(500, self.handle_spotify_auth, True)
 
-
     def create_navigation_frame(self):
-        logo_label = customtkinter.CTkLabel(self.navigation_frame, text="Pixoo 64\nAdvanced Tools", font=self.title_font,
+        logo_label = customtkinter.CTkLabel(self.navigation_frame, text="Pixoo 64\nAdvanced Tools",
+                                            font=self.title_font,
                                             padx=20, pady=20)
         logo_label.grid(row=0, column=0, padx=20, pady=(20, 10))
 
         ip_frame = customtkinter.CTkFrame(self.navigation_frame)
         ip_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=10)
         ip_frame.grid_columnconfigure(1, weight=1)
-        customtkinter.CTkLabel(ip_frame, text="Pixoo IP:", font=self.label_font).grid(row=0, column=0, padx=(10,5), pady=10)
+        customtkinter.CTkLabel(ip_frame, text="Pixoo IP:", font=self.label_font).grid(row=0, column=0, padx=(10, 5),
+                                                                                      pady=10)
         self.ip_entry = customtkinter.CTkEntry(ip_frame, placeholder_text="e.g. 192.168.1.239")
         self.ip_entry.grid(row=0, column=1, sticky="ew", padx=5, pady=10)
         self.ip_entry.insert(0, DEFAULT_PIXOO_IP)
-        self.connect_button = customtkinter.CTkButton(ip_frame, text="Connect", width=80, command=self.on_connect_button_click)
-        self.connect_button.grid(row=0, column=2, padx=(5,10), pady=10)
+        self.connect_button = customtkinter.CTkButton(ip_frame, text="Connect", width=80,
+                                                      command=self.on_connect_button_click)
+        self.connect_button.grid(row=0, column=2, padx=(5, 10), pady=10)
 
         buttons_info = {
             "image": ("📷 Image/Stream", self.create_image_stream_frame),
@@ -1775,12 +1888,11 @@ class App(customtkinter.CTk):
             row_idx += 1
 
         self.navigation_frame.grid_rowconfigure(row_idx, weight=1)
-        
+
         self.stop_button = customtkinter.CTkButton(self.navigation_frame, text="🛑 STOP ALL ACTIVITY",
                                                    command=stop_all_activity, fg_color="#D32F2F", hover_color="#B71C1C",
                                                    font=self.large_font)
         self.stop_button.grid(row=row_idx + 1, column=0, padx=10, pady=10, sticky="s")
-
 
     def create_all_content_frames(self):
         for name, (_, create_func) in {
@@ -1801,7 +1913,6 @@ class App(customtkinter.CTk):
         }.items():
             self.content_frames[name] = create_func()
 
-
     def select_frame_by_name(self, name):
         for btn_name, button in self.nav_buttons.items():
             button.configure(fg_color=("gray75", "gray25") if name == btn_name else "transparent")
@@ -1813,12 +1924,11 @@ class App(customtkinter.CTk):
                 frame.grid_remove()
 
         if name == 'designer' and not animation_frames:
-             self.init_designer_canvas()
+            self.init_designer_canvas()
         if name == 'gallery' and not self.artwork_thumbnails:
-             # Load gallery page only after successful login
-             if DIV_TOKEN and DIV_USER_ID != "0":
-                 self.load_gallery_page(1)
-
+            # Load gallery page only after successful login
+            if DIV_TOKEN and DIV_USER_ID != 0:
+                self.load_gallery_page(1)
 
     def on_connect_button_click(self, silent=False):
         ip = self.ip_entry.get().strip()
@@ -1875,7 +1985,8 @@ class App(customtkinter.CTk):
             processed = process_image(image)
             if pixoo_upload: pixoo_upload.send_image(processed)
             update_preview_label(processed)
-        except Exception as e: messagebox.showerror("Error", f"Failed to process image: {e}")
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to process image: {e}")
 
     def browse_gif(self):
         global current_gif_path
@@ -1889,7 +2000,8 @@ class App(customtkinter.CTk):
                 preview_frame = gif.convert("RGB")
                 processed = process_image(preview_frame)
                 update_preview_label(processed)
-        except Exception as e: messagebox.showerror("Error", f"Failed to load GIF preview: {e}")
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to load GIF preview: {e}")
 
     def browse_video(self):
         global current_video_path
@@ -1930,7 +2042,8 @@ class App(customtkinter.CTk):
         try:
             interval_value = int(self.interval_entry.get())
             if interval_value < 1: interval_value = 5
-        except (ValueError, tk.TclError): interval_value = 5
+        except (ValueError, tk.TclError):
+            interval_value = 5
 
         shuffle = self.shuffle_playlist_var.get()
         playlist_active.set()
@@ -1983,8 +2096,8 @@ class App(customtkinter.CTk):
             if list_to_update == calendar_urls:
                 save_config(app_config)
 
-
-        remove_button = customtkinter.CTkButton(item_frame, text="✕", command=_remove, width=20, height=20, fg_color="transparent", hover_color="#D32F2F")
+        remove_button = customtkinter.CTkButton(item_frame, text="✕", command=_remove, width=20, height=20,
+                                                fg_color="transparent", hover_color="#D32F2F")
         remove_button.pack(side="right", padx=5)
 
     def save_playlist(self):
@@ -1995,7 +2108,8 @@ class App(customtkinter.CTk):
             with open(path, 'w') as f:
                 for file_path in playlist_files: f.write(f"{file_path}\n")
             messagebox.showinfo("Success", f"Playlist saved to {path}")
-        except Exception as e: messagebox.showerror("Error", f"Could not save playlist: {e}")
+        except Exception as e:
+            messagebox.showerror("Error", f"Could not save playlist: {e}")
 
     def load_playlist(self):
         path = filedialog.askopenfilename(filetypes=[("Playlist Files", "*.txt")])
@@ -2006,27 +2120,33 @@ class App(customtkinter.CTk):
                 for line in f:
                     file_path = line.strip()
                     if file_path:
-                         playlist_files.append(file_path)
-                         self.add_item_to_list_frame(self.playlist_list_frame, os.path.basename(file_path), file_path, playlist_files)
-        except Exception as e: messagebox.showerror("Error", f"Could not load playlist: {e}")
+                        playlist_files.append(file_path)
+                        self.add_item_to_list_frame(self.playlist_list_frame, os.path.basename(file_path), file_path,
+                                                    playlist_files)
+        except Exception as e:
+            messagebox.showerror("Error", f"Could not load playlist: {e}")
 
     def update_text_preview(self, event=None):
         try:
             text = self.text_entry.get("1.0", "end-1c")
             if not text:
-                update_preview_label(Image.new('RGB', (64,64), (0,0,0)))
+                update_preview_label(Image.new('RGB', (64, 64), (0, 0, 0)))
                 return
             size, x, y = int(self.font_size_entry.get()), int(self.pos_x_entry.get()), int(self.pos_y_entry.get())
             font = ImageFont.load_default()
             if font_path:
-                try: font = ImageFont.truetype(font_path, size)
-                except IOError: logging.warning(f"Could not load font: {font_path}. Using default.")
-            img = Image.new('RGB', (64, 64), (0,0,0))
+                try:
+                    font = ImageFont.truetype(font_path, size)
+                except IOError:
+                    logging.warning(f"Could not load font: {font_path}. Using default.")
+            img = Image.new('RGB', (64, 64), (0, 0, 0))
             draw = ImageDraw.Draw(img)
             draw.text((x, y), text, font=font, fill=text_color, stroke_width=1, stroke_fill=outline_color)
             update_preview_label(img)
-        except (ValueError, tk.TclError): pass
-        except Exception as e: logging.error(f"Error updating text preview: {e}")
+        except (ValueError, tk.TclError):
+            pass
+        except Exception as e:
+            logging.error(f"Error updating text preview: {e}")
 
     def choose_text_color(self):
         global text_color
@@ -2060,31 +2180,37 @@ class App(customtkinter.CTk):
 
     def display_text(self):
         stop_all_activity()
-        if pixoo_stream is None or pixoo_upload is None: 
-            messagebox.showerror("Error", "Not connected to Pixoo."); return
-            
-        text = self.text_entry.get("1.0", "end-1c")
-        if not text:
-            if pixoo_stream: 
-                # Use stream to clear
-                img = Image.new('RGB', (64, 64), (0,0,0))
-                pixoo_stream.draw_image(img); pixoo_stream.push() 
-            update_preview_label(Image.new('RGB', (64,64), (0,0,0)))
+        if pixoo_stream is None or pixoo_upload is None:
+            messagebox.showerror("Error", "Not connected to Pixoo.");
             return
 
-        font_size, x_pos, y_pos = int(self.font_size_entry.get()), int(self.pos_x_entry.get()), int(self.pos_y_entry.get())
+        text = self.text_entry.get("1.0", "end-1c")
+        if not text:
+            if pixoo_stream:
+                # Use stream to clear
+                img = Image.new('RGB', (64, 64), (0, 0, 0))
+                pixoo_stream.draw_image(img);
+                pixoo_stream.push()
+            update_preview_label(Image.new('RGB', (64, 64), (0, 0, 0)))
+            return
+
+        font_size, x_pos, y_pos = int(self.font_size_entry.get()), int(self.pos_x_entry.get()), int(
+            self.pos_y_entry.get())
         delay_ms = int(self.anim_speed_entry.get())
         is_scrolling = self.scroll_text_var.get()
 
         if not is_scrolling:
             font = ImageFont.load_default()
             if font_path:
-                try: font = ImageFont.truetype(font_path, font_size)
-                except IOError: messagebox.showwarning("Font Error", f"Could not load font. Using default.")
+                try:
+                    font = ImageFont.truetype(font_path, font_size)
+                except IOError:
+                    messagebox.showwarning("Font Error", f"Could not load font. Using default.")
 
-            img = Image.new('RGB', (64, 64), (0,0,0)); draw = ImageDraw.Draw(img)
+            img = Image.new('RGB', (64, 64), (0, 0, 0));
+            draw = ImageDraw.Draw(img)
             draw.text((x_pos, y_pos), text, font=font, fill=text_color, stroke_width=1, stroke_fill=outline_color)
-            
+
             # Use upload for static image
             if pixoo_upload: pixoo_upload.send_image(img)
             update_preview_label(img)
@@ -2092,7 +2218,8 @@ class App(customtkinter.CTk):
             self.toggle_processing_controls(enabled=False)
             text_active.set()
             # Scrolling text uses stream
-            threading.Thread(target=scrolling_text_task, args=(text, font_size, delay_ms, text_active), daemon=True).start()
+            threading.Thread(target=scrolling_text_task, args=(text, font_size, delay_ms, text_active),
+                             daemon=True).start()
 
     def populate_audio_devices(self):
         try:
@@ -2102,7 +2229,7 @@ class App(customtkinter.CTk):
             sorted_devices = sorted(list(set(device_names)))
             self.device_listbox.configure(values=sorted_devices)
             if sorted_devices:
-                 self.device_listbox.set(sorted_devices[0])
+                self.device_listbox.set(sorted_devices[0])
         except Exception as e:
             logging.error(f"Could not get audio devices: {e}")
             messagebox.showerror("Audio Error", "Could not find any audio devices.")
@@ -2165,7 +2292,7 @@ class App(customtkinter.CTk):
         if not calendar_urls:
             messagebox.showwarning("Empty", "Please add at least one calendar URL.")
             return
-        
+
         try:
             speed = int(self.calendar_speed_entry.get())
             refresh = int(self.calendar_refresh_entry.get())
@@ -2175,7 +2302,6 @@ class App(customtkinter.CTk):
 
         calendar_active.set()
         threading.Thread(target=calendar_task, args=(speed, refresh), daemon=True).start()
-
 
     def handle_spotify_auth(self, silent=False):
         global sp, spotify_refresh_token
@@ -2265,7 +2391,7 @@ class App(customtkinter.CTk):
         if not pixoo:
             messagebox.showerror("Error", "Not connected to Pixoo.")
             return
-            
+
         logging.info("Starting Spotify display task.")
         spotify_active.set()
         threading.Thread(target=spotify_task, daemon=True).start()
@@ -2351,9 +2477,10 @@ class App(customtkinter.CTk):
 
                 processed = process_image(current_webcam_frame)
                 if pixoo_stream:
-                    pixoo_stream.draw_image(processed); pixoo_stream.push()
+                    pixoo_stream.draw_image(processed);
+                    pixoo_stream.push()
                 update_preview_label(processed)
-                time.sleep(1/60)
+                time.sleep(1 / 60)
 
             cap.release()
         except Exception as e:
@@ -2391,8 +2518,8 @@ class App(customtkinter.CTk):
             frame_copy = current_webcam_frame.copy()
             captured_frames.append(frame_copy)
             timestamp = time.strftime("%H:%M:%S")
-            self.add_item_to_list_frame(self.webcam_listbox_frame, f"Frame at {timestamp}", frame_copy, captured_frames, image=frame_copy)
-
+            self.add_item_to_list_frame(self.webcam_listbox_frame, f"Frame at {timestamp}", frame_copy, captured_frames,
+                                        image=frame_copy)
 
     def start_webcam_slideshow(self):
         stop_all_activity()
@@ -2455,9 +2582,12 @@ class App(customtkinter.CTk):
         x, y = event.x // 8, event.y // 8
         if not (0 <= x < 64 and 0 <= y < 64): return
 
-        if active_tool == "pencil": self.update_pixel_on_canvas(x, y, current_draw_color)
-        elif active_tool == "eraser": self.update_pixel_on_canvas(x, y, "#000000")
-        elif active_tool == "fill": self.flood_fill(x, y, current_draw_color)
+        if active_tool == "pencil":
+            self.update_pixel_on_canvas(x, y, current_draw_color)
+        elif active_tool == "eraser":
+            self.update_pixel_on_canvas(x, y, "#000000")
+        elif active_tool == "fill":
+            self.flood_fill(x, y, current_draw_color)
         elif active_tool == "eyedropper":
             r, g, b = current_designer_image.getpixel((x, y))
             color_hex = f'#{r:02x}{g:02x}{b:02x}'
@@ -2468,8 +2598,10 @@ class App(customtkinter.CTk):
     def handle_canvas_drag(self, event):
         x, y = event.x // 8, event.y // 8
         if not (0 <= x < 64 and 0 <= y < 64): return
-        if active_tool == "pencil": self.update_pixel_on_canvas(x, y, current_draw_color)
-        elif active_tool == "eraser": self.update_pixel_on_canvas(x, y, "#000000")
+        if active_tool == "pencil":
+            self.update_pixel_on_canvas(x, y, current_draw_color)
+        elif active_tool == "eraser":
+            self.update_pixel_on_canvas(x, y, "#000000")
 
     def handle_canvas_release(self, event):
         update_preview_label(current_designer_image)
@@ -2483,7 +2615,8 @@ class App(customtkinter.CTk):
         pixel_id = f"p_{x}_{y}"
         self.designer_canvas.delete(pixel_id)
         if color != "#000000":
-            self.designer_canvas.create_rectangle(x*8, y*8, (x+1)*8, (y+1)*8, fill=color, outline="", tags=pixel_id)
+            self.designer_canvas.create_rectangle(x * 8, y * 8, (x + 1) * 8, (y + 1) * 8, fill=color, outline="",
+                                                  tags=pixel_id)
 
     def flood_fill(self, start_x, start_y, new_color_hex):
         if not current_designer_image: return
@@ -2500,11 +2633,11 @@ class App(customtkinter.CTk):
             x, y = queue.pop(0)
             if current_designer_image.getpixel((x, y)) == target_color_rgb:
                 pixels_to_update.append(((x, y), new_color_rgb))
-                neighbors = [(x+1, y), (x-1, y), (x, y+1), (x, y-1)]
+                neighbors = [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
                 for nx, ny in neighbors:
                     if 0 <= nx < 64 and 0 <= ny < 64 and (nx, ny) not in processed:
                         queue.append((nx, ny))
-                        processed.add((nx,ny))
+                        processed.add((nx, ny))
 
         for (px, py), color in pixels_to_update:
             current_designer_image.putpixel((px, py), color)
@@ -2521,7 +2654,8 @@ class App(customtkinter.CTk):
         try:
             pixoo_upload.send_image(current_designer_image)
             logging.info("Pushed pixel design to Pixoo.")
-        except Exception as e: messagebox.showerror("Error", f"Failed to push to Pixoo: {e}")
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to push to Pixoo: {e}")
 
     def clear_designer_canvas(self):
         if current_designer_image:
@@ -2537,16 +2671,18 @@ class App(customtkinter.CTk):
             prev_frame_image = animation_frames[current_frame_index - 1]
             for y in range(64):
                 for x in range(64):
-                    r,g,b = prev_frame_image.getpixel((x,y))
-                    if (r,g,b) != (0,0,0):
-                        onion_color = f'#{r//4:02x}{g//4:02x}{b//4:02x}'
-                        self.designer_canvas.create_rectangle(x*8, y*8, (x+1)*8, (y+1)*8, fill=onion_color, outline="")
+                    r, g, b = prev_frame_image.getpixel((x, y))
+                    if (r, g, b) != (0, 0, 0):
+                        onion_color = f'#{r // 4:02x}{g // 4:02x}{b // 4:02x}'
+                        self.designer_canvas.create_rectangle(x * 8, y * 8, (x + 1) * 8, (y + 1) * 8, fill=onion_color,
+                                                              outline="")
         for y in range(64):
             for x in range(64):
                 r, g, b = image_to_load.getpixel((x, y))
                 if (r, g, b) != (0, 0, 0):
                     color = f'#{r:02x}{g:02x}{b:02x}'
-                    self.designer_canvas.create_rectangle(x*8, y*8, (x+1)*8, (y+1)*8, fill=color, outline="", tags=f"p_{x}_{y}")
+                    self.designer_canvas.create_rectangle(x * 8, y * 8, (x + 1) * 8, (y + 1) * 8, fill=color,
+                                                          outline="", tags=f"p_{x}_{y}")
 
     def browse_and_load_image(self):
         path = filedialog.askopenfilename(filetypes=[("Images", "*.png;*.jpg;*.jpeg;*.bmp;*.gif")])
@@ -2558,16 +2694,19 @@ class App(customtkinter.CTk):
             animation_frames[current_frame_index] = current_designer_image
             self.load_image_to_canvas_data(img)
             self.handle_canvas_release(None)
-        except Exception as e: messagebox.showerror("Error", f"Failed to load image: {e}")
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to load image: {e}")
 
     def save_canvas_image(self):
         if not current_designer_image: return
-        path = filedialog.asksaveasfilename(defaultextension=".png", filetypes=[("PNG files", "*.png")], title="Save Current Frame As")
+        path = filedialog.asksaveasfilename(defaultextension=".png", filetypes=[("PNG files", "*.png")],
+                                            title="Save Current Frame As")
         if not path: return
         try:
             current_designer_image.save(path, "PNG")
             messagebox.showinfo("Success", f"Frame saved successfully to:\n{path}")
-        except Exception as e: messagebox.showerror("Save Error", f"Failed to save image: {e}")
+        except Exception as e:
+            messagebox.showerror("Save Error", f"Failed to save image: {e}")
 
     def add_animation_frame(self):
         global current_frame_index, current_designer_image
@@ -2580,11 +2719,10 @@ class App(customtkinter.CTk):
         self.on_frame_select(current_frame_index)
         self.load_image_to_canvas_data(current_designer_image)
 
-
     def duplicate_animation_frame(self):
         if not (0 <= current_frame_index < len(animation_frames)):
-             messagebox.showwarning("No selection", "Please select a frame to duplicate.")
-             return
+            messagebox.showwarning("No selection", "Please select a frame to duplicate.")
+            return
         global current_designer_image
         source_index = current_frame_index
         frame_to_copy = animation_frames[source_index].copy()
@@ -2593,17 +2731,17 @@ class App(customtkinter.CTk):
         for widget in self.designer_frame_listbox.winfo_children():
             widget.destroy()
         for i, _ in enumerate(animation_frames):
-             self.add_frame_to_designer_list(f"Frame {i+1}")
+            self.add_frame_to_designer_list(f"Frame {i + 1}")
 
         self.on_frame_select(source_index + 1)
 
     def remove_animation_frame(self):
         if len(animation_frames) <= 1:
-             messagebox.showwarning("Cannot Remove", "Cannot remove the last frame.")
-             return
+            messagebox.showwarning("Cannot Remove", "Cannot remove the last frame.")
+            return
         if not (0 <= current_frame_index < len(animation_frames)):
-             messagebox.showwarning("No selection", "Please select a frame to remove.")
-             return
+            messagebox.showwarning("No selection", "Please select a frame to remove.")
+            return
 
         index_to_remove = current_frame_index
         animation_frames.pop(index_to_remove)
@@ -2611,16 +2749,15 @@ class App(customtkinter.CTk):
         for widget in self.designer_frame_listbox.winfo_children():
             widget.destroy()
         for i, _ in enumerate(animation_frames):
-             self.add_frame_to_designer_list(f"Frame {i+1}")
+            self.add_frame_to_designer_list(f"Frame {i + 1}")
 
         new_selection_index = max(0, index_to_remove - 1)
         self.on_frame_select(new_selection_index)
 
     def add_frame_to_designer_list(self, text):
         frame_button = customtkinter.CTkButton(self.designer_frame_listbox, text=text, fg_color="transparent",
-                                               command=lambda i=len(animation_frames)-1: self.on_frame_select(i))
+                                               command=lambda i=len(animation_frames) - 1: self.on_frame_select(i))
         frame_button.pack(side="left", padx=2, pady=2)
-
 
     def on_frame_select(self, selection_index):
         global current_frame_index, current_designer_image
@@ -2642,7 +2779,7 @@ class App(customtkinter.CTk):
 
     def start_pixel_animation(self):
         stop_all_activity()
-        if not animation_frames: 
+        if not animation_frames:
             messagebox.showerror("Error", "No frames to animate.")
             return
         if not pixoo_upload:
@@ -2656,13 +2793,13 @@ class App(customtkinter.CTk):
             delay_ms = int(1000.0 / fps)
 
             # Ensure a minimum delay
-            delay_ms = max(30, delay_ms) 
+            delay_ms = max(30, delay_ms)
 
             # Upload all frames at once
             pixoo_upload.send_images(animation_frames, speed=delay_ms)
 
             # Set the flag so "STOP ALL" works to clear the state
-            pixel_animation_active.set() 
+            pixel_animation_active.set()
 
             # Update the preview with the first frame
             self.load_image_to_canvas_data(animation_frames[0])
@@ -2674,74 +2811,107 @@ class App(customtkinter.CTk):
             messagebox.showerror("Error", f"Failed to play animation: {e}")
 
     def export_animation_as_gif(self):
-        if len(animation_frames) < 2: messagebox.showwarning("Not an animation", "You need at least 2 frames to export a GIF."); return
-        path = filedialog.asksaveasfilename(defaultextension=".gif", filetypes=[("GIF files", "*.gif")], title="Save Animation As GIF")
+        if len(animation_frames) < 2: messagebox.showwarning("Not an animation",
+                                                             "You need at least 2 frames to export a GIF."); return
+        path = filedialog.asksaveasfilename(defaultextension=".gif", filetypes=[("GIF files", "*.gif")],
+                                            title="Save Animation As GIF")
         if not path: return
         try:
             duration_ms = int(1000 / float(self.anim_fps_entry.get()))
-            animation_frames[0].save(path, save_all=True, append_images=animation_frames[1:], duration=duration_ms, loop=0)
+            animation_frames[0].save(path, save_all=True, append_images=animation_frames[1:], duration=duration_ms,
+                                     loop=0)
             messagebox.showinfo("Success", f"Animation saved as GIF to:\n{path}")
-        except Exception as e: messagebox.showerror("Export Error", f"Failed to save GIF: {e}")
+        except Exception as e:
+            messagebox.showerror("Export Error", f"Failed to save GIF: {e}")
 
     def create_image_stream_frame(self):
         frame = customtkinter.CTkFrame(self, fg_color="transparent")
-        frame.grid_columnconfigure(0, weight=1); frame.grid_columnconfigure(1, weight=2); frame.grid_rowconfigure(0, weight=1)
+        frame.grid_columnconfigure(0, weight=1);
+        frame.grid_columnconfigure(1, weight=2);
+        frame.grid_rowconfigure(0, weight=1)
 
-    # --- Left Column Setup ---
+        # --- Left Column Setup ---
         left_col = customtkinter.CTkFrame(frame)
         left_col.grid(row=0, column=0, sticky="nsew", padx=(0, 20))
         left_col.grid_columnconfigure(0, weight=1)
 
         media_frame = customtkinter.CTkFrame(left_col)
         media_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=(0, 10))
-        customtkinter.CTkButton(media_frame, text="Browse Image", command=self.browse_image).pack(fill="x", padx=10, pady=(10,5))
+        customtkinter.CTkButton(media_frame, text="Browse Image", command=self.browse_image).pack(fill="x", padx=10,
+                                                                                                  pady=(10, 5))
         self.gif_path_label = customtkinter.CTkLabel(media_frame, text="No GIF loaded.")
         self.gif_path_label.pack(fill="x", padx=10, pady=5)
         gif_btn_frame = customtkinter.CTkFrame(media_frame, fg_color="transparent")
-        gif_btn_frame.pack(fill="x", padx=10, pady=(0,10))
-        gif_btn_frame.grid_columnconfigure((0,1), weight=1)
-        customtkinter.CTkButton(gif_btn_frame, text="Browse GIF", command=self.browse_gif).grid(row=0, column=0, sticky="ew", padx=(0,5))
-        customtkinter.CTkButton(gif_btn_frame, text="Start GIF", command=self.start_gif).grid(row=0, column=1, sticky="ew", padx=(5,0))
-    
+        gif_btn_frame.pack(fill="x", padx=10, pady=(0, 10))
+        gif_btn_frame.grid_columnconfigure((0, 1), weight=1)
+        customtkinter.CTkButton(gif_btn_frame, text="Browse GIF", command=self.browse_gif).grid(row=0, column=0,
+                                                                                                sticky="ew",
+                                                                                                padx=(0, 5))
+        customtkinter.CTkButton(gif_btn_frame, text="Start GIF", command=self.start_gif).grid(row=0, column=1,
+                                                                                              sticky="ew", padx=(5, 0))
+
         stream_frame = customtkinter.CTkFrame(left_col)
         stream_frame.grid(row=2, column=0, sticky="ew", padx=10, pady=(0, 10))
-        customtkinter.CTkButton(stream_frame, text="Start Fullscreen Stream", command=self.start_streaming).pack(fill="x", padx=10, pady=10)
+        customtkinter.CTkButton(stream_frame, text="Start Fullscreen Stream", command=self.start_streaming).pack(
+            fill="x", padx=10, pady=10)
         self.use_region_var = customtkinter.BooleanVar(value=False)
-        customtkinter.CTkCheckBox(stream_frame, text="Use Region:", variable=self.use_region_var).pack(anchor="w", padx=10, pady=(0,5))
-        
+        customtkinter.CTkCheckBox(stream_frame, text="Use Region:", variable=self.use_region_var).pack(anchor="w",
+                                                                                                       padx=10,
+                                                                                                       pady=(0, 5))
+
         region_frame = customtkinter.CTkFrame(stream_frame, fg_color="transparent")
-        region_frame.pack(fill="x", padx=10, pady=(0,10))
-        region_frame.grid_columnconfigure((0,1,2,3), weight=1)
+        region_frame.pack(fill="x", padx=10, pady=(0, 10))
+        region_frame.grid_columnconfigure((0, 1, 2, 3), weight=1)
 
         customtkinter.CTkLabel(region_frame, text="X").grid(row=0, column=0)
         customtkinter.CTkLabel(region_frame, text="Y").grid(row=0, column=1)
         customtkinter.CTkLabel(region_frame, text="W").grid(row=0, column=2)
         customtkinter.CTkLabel(region_frame, text="H").grid(row=0, column=3)
 
-        self.region_x_entry = customtkinter.CTkEntry(region_frame, placeholder_text="X"); self.region_x_entry.insert(0, "0"); self.region_x_entry.grid(row=1, column=0, sticky="ew", padx=(0,5))
-        self.region_y_entry = customtkinter.CTkEntry(region_frame, placeholder_text="Y"); self.region_y_entry.insert(0, "0"); self.region_y_entry.grid(row=1, column=1, sticky="ew", padx=5)
-        self.region_w_entry = customtkinter.CTkEntry(region_frame, placeholder_text="W"); self.region_w_entry.insert(0, "800"); self.region_w_entry.grid(row=1, column=2, sticky="ew", padx=5)
-        self.region_h_entry = customtkinter.CTkEntry(region_frame, placeholder_text="H"); self.region_h_entry.insert(0, "600"); self.region_h_entry.grid(row=1, column=3, sticky="ew", padx=(5,0))
+        self.region_x_entry = customtkinter.CTkEntry(region_frame, placeholder_text="X");
+        self.region_x_entry.insert(0, "0");
+        self.region_x_entry.grid(row=1, column=0, sticky="ew", padx=(0, 5))
+        self.region_y_entry = customtkinter.CTkEntry(region_frame, placeholder_text="Y");
+        self.region_y_entry.insert(0, "0");
+        self.region_y_entry.grid(row=1, column=1, sticky="ew", padx=5)
+        self.region_w_entry = customtkinter.CTkEntry(region_frame, placeholder_text="W");
+        self.region_w_entry.insert(0, "800");
+        self.region_w_entry.grid(row=1, column=2, sticky="ew", padx=5)
+        self.region_h_entry = customtkinter.CTkEntry(region_frame, placeholder_text="H");
+        self.region_h_entry.insert(0, "600");
+        self.region_h_entry.grid(row=1, column=3, sticky="ew", padx=(5, 0))
 
         options_frame = customtkinter.CTkFrame(left_col)
         options_frame.grid(row=3, column=0, sticky="ew", padx=10, pady=(0, 10))
-        customtkinter.CTkLabel(options_frame, text="Processing Options", font=self.large_font).pack(anchor="w", padx=10, pady=10)
+        customtkinter.CTkLabel(options_frame, text="Processing Options", font=self.large_font).pack(anchor="w", padx=10,
+                                                                                                    pady=10)
         self.resize_mode_var = customtkinter.StringVar(value="BICUBIC")
         self.filter_mode_var = customtkinter.StringVar(value="NONE")
         self.crop_to_square_mode = customtkinter.BooleanVar(value=True)
         customtkinter.CTkLabel(options_frame, text="Resizing:").pack(anchor="w", padx=10)
-        self.resize_mode_combobox = customtkinter.CTkComboBox(options_frame, variable=self.resize_mode_var, values=[r.name for r in Image.Resampling if r.name != 'DEFAULT']); self.resize_mode_combobox.pack(fill="x", padx=10, pady=(0,10))
+        self.resize_mode_combobox = customtkinter.CTkComboBox(options_frame, variable=self.resize_mode_var,
+                                                              values=[r.name for r in Image.Resampling if
+                                                                      r.name != 'DEFAULT']);
+        self.resize_mode_combobox.pack(fill="x", padx=10, pady=(0, 10))
         customtkinter.CTkLabel(options_frame, text="Filter:").pack(anchor="w", padx=10)
-        self.filter_combobox = customtkinter.CTkComboBox(options_frame, variable=self.filter_mode_var, values=list(filter_options.keys())); self.filter_combobox.pack(fill="x", padx=10, pady=(0,10))
-        self.crop_checkbutton = customtkinter.CTkCheckBox(options_frame, text="Crop to 1:1 Square", variable=self.crop_to_square_mode, command=refresh_preview); self.crop_checkbutton.pack(anchor="w", padx=10, pady=10)
+        self.filter_combobox = customtkinter.CTkComboBox(options_frame, variable=self.filter_mode_var,
+                                                         values=list(filter_options.keys()));
+        self.filter_combobox.pack(fill="x", padx=10, pady=(0, 10))
+        self.crop_checkbutton = customtkinter.CTkCheckBox(options_frame, text="Crop to 1:1 Square",
+                                                          variable=self.crop_to_square_mode, command=refresh_preview);
+        self.crop_checkbutton.pack(anchor="w", padx=10, pady=10)
 
         left_col.grid_rowconfigure(4, weight=1)
 
-    # --- Right Column ---
-        right_col = customtkinter.CTkFrame(frame); right_col.grid(row=0, column=1, sticky="nsew")
-        right_col.grid_rowconfigure(0, weight=1); right_col.grid_columnconfigure(0, weight=1)
-        self.preview_label = customtkinter.CTkLabel(right_col, text=""); self.preview_label.grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
-        blank_image = customtkinter.CTkImage(light_image=Image.new('RGB', (384, 384), (20, 20, 20)), dark_image=Image.new('RGB', (384, 384), (20, 20, 20)), size=(384, 384))
+        # --- Right Column ---
+        right_col = customtkinter.CTkFrame(frame);
+        right_col.grid(row=0, column=1, sticky="nsew")
+        right_col.grid_rowconfigure(0, weight=1);
+        right_col.grid_columnconfigure(0, weight=1)
+        self.preview_label = customtkinter.CTkLabel(right_col, text="");
+        self.preview_label.grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
+        blank_image = customtkinter.CTkImage(light_image=Image.new('RGB', (384, 384), (20, 20, 20)),
+                                             dark_image=Image.new('RGB', (384, 384), (20, 20, 20)), size=(384, 384))
         self.preview_label.configure(image=blank_image)
         return frame
 
@@ -2750,12 +2920,17 @@ class App(customtkinter.CTk):
         frame.grid_columnconfigure(0, weight=1)
         frame.grid_rowconfigure(2, weight=1)
 
-        customtkinter.CTkLabel(frame, text="Video Player", font=self.large_font).pack(anchor="w", pady=(0,10))
-        self.video_path_label = customtkinter.CTkLabel(frame, text="No video selected.", wraplength=500, justify="center")
+        customtkinter.CTkLabel(frame, text="Video Player", font=self.large_font).pack(anchor="w", pady=(0, 10))
+        self.video_path_label = customtkinter.CTkLabel(frame, text="No video selected.", wraplength=500,
+                                                       justify="center")
         self.video_path_label.pack(fill="x", pady=10)
-        customtkinter.CTkButton(frame, text="Browse for Video File", command=self.browse_video).pack(fill="x", pady=10, ipady=5)
-        customtkinter.CTkButton(frame, text="PLAY VIDEO", command=self.start_video, height=40).pack(fill="x", pady=20, ipady=10)
-        customtkinter.CTkLabel(frame, text="Supports most common video formats (mp4, mkv, avi, mov).\nVideo will loop automatically.", justify="center").pack(pady=10)
+        customtkinter.CTkButton(frame, text="Browse for Video File", command=self.browse_video).pack(fill="x", pady=10,
+                                                                                                     ipady=5)
+        customtkinter.CTkButton(frame, text="PLAY VIDEO", command=self.start_video, height=40).pack(fill="x", pady=20,
+                                                                                                    ipady=10)
+        customtkinter.CTkLabel(frame,
+                               text="Supports most common video formats (mp4, mkv, avi, mov).\nVideo will loop automatically.",
+                               justify="center").pack(pady=10)
 
         return frame
 
@@ -2776,11 +2951,15 @@ class App(customtkinter.CTk):
         right_col = customtkinter.CTkFrame(frame)
         right_col.grid(row=0, column=1, sticky="nsew")
 
-        customtkinter.CTkButton(right_col, text="Add Media", command=self.add_to_playlist).pack(fill="x", padx=10, pady=(10,5))
-        customtkinter.CTkButton(right_col, text="Clear All", command=self.clear_playlist).pack(fill="x", padx=10, pady=5)
+        customtkinter.CTkButton(right_col, text="Add Media", command=self.add_to_playlist).pack(fill="x", padx=10,
+                                                                                                pady=(10, 5))
+        customtkinter.CTkButton(right_col, text="Clear All", command=self.clear_playlist).pack(fill="x", padx=10,
+                                                                                               pady=5)
 
-        customtkinter.CTkButton(right_col, text="Save Playlist", command=self.save_playlist).pack(fill="x", padx=10, pady=(20,5))
-        customtkinter.CTkButton(right_col, text="Load Playlist", command=self.load_playlist).pack(fill="x", padx=10, pady=5)
+        customtkinter.CTkButton(right_col, text="Save Playlist", command=self.save_playlist).pack(fill="x", padx=10,
+                                                                                                  pady=(20, 5))
+        customtkinter.CTkButton(right_col, text="Load Playlist", command=self.load_playlist).pack(fill="x", padx=10,
+                                                                                                  pady=5)
 
         settings_frame = customtkinter.CTkFrame(right_col, fg_color="transparent")
         settings_frame.pack(fill="x", padx=10, pady=20)
@@ -2789,9 +2968,12 @@ class App(customtkinter.CTk):
         self.interval_entry.insert(0, "10")
         self.interval_entry.pack(fill="x")
         self.shuffle_playlist_var = customtkinter.BooleanVar(value=False)
-        customtkinter.CTkCheckBox(settings_frame, text="Shuffle Playlist", variable=self.shuffle_playlist_var).pack(anchor="w", pady=10)
+        customtkinter.CTkCheckBox(settings_frame, text="Shuffle Playlist", variable=self.shuffle_playlist_var).pack(
+            anchor="w", pady=10)
 
-        customtkinter.CTkButton(right_col, text="START PLAYLIST", command=self.start_playlist, height=40).pack(fill="x", padx=10, pady=10)
+        customtkinter.CTkButton(right_col, text="START PLAYLIST", command=self.start_playlist, height=40).pack(fill="x",
+                                                                                                               padx=10,
+                                                                                                               pady=10)
 
         return frame
 
@@ -2806,13 +2988,15 @@ class App(customtkinter.CTk):
         left_col.grid_rowconfigure(1, weight=1)
         customtkinter.CTkLabel(left_col, text="Your Message", font=self.large_font).pack(anchor="w", padx=10, pady=10)
         self.text_entry = customtkinter.CTkTextbox(left_col, wrap="word", height=100)
-        self.text_entry.pack(fill="both", expand=True, padx=10, pady=(0,10))
+        self.text_entry.pack(fill="both", expand=True, padx=10, pady=(0, 10))
         self.text_entry.bind("<KeyRelease>", self.update_text_preview)
 
         font_frame = customtkinter.CTkFrame(left_col)
         font_frame.pack(fill="x", padx=10, pady=10)
-        customtkinter.CTkButton(font_frame, text="Browse for Font File (.ttf)", command=self.browse_for_font).pack(fill="x", pady=5)
-        customtkinter.CTkButton(font_frame, text="Reset to Default", command=self.reset_to_default_font).pack(fill="x", pady=5)
+        customtkinter.CTkButton(font_frame, text="Browse for Font File (.ttf)", command=self.browse_for_font).pack(
+            fill="x", pady=5)
+        customtkinter.CTkButton(font_frame, text="Reset to Default", command=self.reset_to_default_font).pack(fill="x",
+                                                                                                              pady=5)
         self.font_path_label = customtkinter.CTkLabel(font_frame, text="Font: Default")
         self.font_path_label.pack(pady=5)
 
@@ -2821,36 +3005,56 @@ class App(customtkinter.CTk):
 
         style_frame = customtkinter.CTkFrame(right_col)
         style_frame.pack(fill="x", padx=10, pady=10)
-        customtkinter.CTkLabel(style_frame, text="Style & Position", font=self.large_font).pack(anchor="w", padx=10, pady=10)
+        customtkinter.CTkLabel(style_frame, text="Style & Position", font=self.large_font).pack(anchor="w", padx=10,
+                                                                                                pady=10)
 
         pos_frame = customtkinter.CTkFrame(style_frame, fg_color="transparent")
         pos_frame.pack(fill="x", padx=10, pady=5)
-        pos_frame.grid_columnconfigure((0,1,2), weight=1)
+        pos_frame.grid_columnconfigure((0, 1, 2), weight=1)
         customtkinter.CTkLabel(pos_frame, text="Size").grid(row=0, column=0)
         customtkinter.CTkLabel(pos_frame, text="X").grid(row=0, column=1)
         customtkinter.CTkLabel(pos_frame, text="Y").grid(row=0, column=2)
-        self.font_size_entry = customtkinter.CTkEntry(pos_frame, placeholder_text="Size"); self.font_size_entry.insert(0,"16"); self.font_size_entry.grid(row=1,column=0, sticky="ew", padx=(0,5))
-        self.pos_x_entry = customtkinter.CTkEntry(pos_frame, placeholder_text="X"); self.pos_x_entry.insert(0,"0"); self.pos_x_entry.grid(row=1,column=1, sticky="ew", padx=5)
-        self.pos_y_entry = customtkinter.CTkEntry(pos_frame, placeholder_text="Y"); self.pos_y_entry.insert(0,"0"); self.pos_y_entry.grid(row=1,column=2, sticky="ew", padx=(5,0))
+        self.font_size_entry = customtkinter.CTkEntry(pos_frame, placeholder_text="Size");
+        self.font_size_entry.insert(0, "16");
+        self.font_size_entry.grid(row=1, column=0, sticky="ew", padx=(0, 5))
+        self.pos_x_entry = customtkinter.CTkEntry(pos_frame, placeholder_text="X");
+        self.pos_x_entry.insert(0, "0");
+        self.pos_x_entry.grid(row=1, column=1, sticky="ew", padx=5)
+        self.pos_y_entry = customtkinter.CTkEntry(pos_frame, placeholder_text="Y");
+        self.pos_y_entry.insert(0, "0");
+        self.pos_y_entry.grid(row=1, column=2, sticky="ew", padx=(5, 0))
 
         color_frame = customtkinter.CTkFrame(style_frame, fg_color="transparent")
         color_frame.pack(fill="x", padx=10, pady=10)
-        color_frame.grid_columnconfigure((0,1), weight=1)
-        customtkinter.CTkButton(color_frame, text="Text Color", command=self.choose_text_color).grid(row=0, column=0, sticky="ew", padx=(0,5))
-        customtkinter.CTkButton(color_frame, text="Outline Color", command=self.choose_outline_color).grid(row=0, column=1, sticky="ew", padx=(5,0))
-        self.text_color_preview = customtkinter.CTkLabel(color_frame, text="", fg_color="#FFFFFF", height=20, corner_radius=3); self.text_color_preview.grid(row=1, column=0, sticky="ew", padx=(0,5), pady=5)
-        self.outline_color_preview = customtkinter.CTkLabel(color_frame, text="", fg_color="#000000", height=20, corner_radius=3); self.outline_color_preview.grid(row=1, column=1, sticky="ew", padx=(5,0), pady=5)
+        color_frame.grid_columnconfigure((0, 1), weight=1)
+        customtkinter.CTkButton(color_frame, text="Text Color", command=self.choose_text_color).grid(row=0, column=0,
+                                                                                                     sticky="ew",
+                                                                                                     padx=(0, 5))
+        customtkinter.CTkButton(color_frame, text="Outline Color", command=self.choose_outline_color).grid(row=0,
+                                                                                                           column=1,
+                                                                                                           sticky="ew",
+                                                                                                           padx=(5, 0))
+        self.text_color_preview = customtkinter.CTkLabel(color_frame, text="", fg_color="#FFFFFF", height=20,
+                                                         corner_radius=3);
+        self.text_color_preview.grid(row=1, column=0, sticky="ew", padx=(0, 5), pady=5)
+        self.outline_color_preview = customtkinter.CTkLabel(color_frame, text="", fg_color="#000000", height=20,
+                                                            corner_radius=3);
+        self.outline_color_preview.grid(row=1, column=1, sticky="ew", padx=(5, 0), pady=5)
 
         anim_frame = customtkinter.CTkFrame(right_col)
         anim_frame.pack(fill="x", padx=10, pady=10)
         customtkinter.CTkLabel(anim_frame, text="Animation", font=self.large_font).pack(anchor="w", padx=10, pady=10)
         self.scroll_text_var = customtkinter.BooleanVar(value=False)
-        customtkinter.CTkCheckBox(anim_frame, text="Enable Scrolling Text", variable=self.scroll_text_var).pack(anchor="w", padx=10)
-        customtkinter.CTkLabel(anim_frame, text="Scroll Speed (ms delay):").pack(anchor="w", padx=10, pady=(10,0))
-        self.anim_speed_entry = customtkinter.CTkEntry(anim_frame, placeholder_text="e.g. 50"); self.anim_speed_entry.insert(0, "50")
-        self.anim_speed_entry.pack(fill="x", padx=10, pady=(0,10))
+        customtkinter.CTkCheckBox(anim_frame, text="Enable Scrolling Text", variable=self.scroll_text_var).pack(
+            anchor="w", padx=10)
+        customtkinter.CTkLabel(anim_frame, text="Scroll Speed (ms delay):").pack(anchor="w", padx=10, pady=(10, 0))
+        self.anim_speed_entry = customtkinter.CTkEntry(anim_frame, placeholder_text="e.g. 50");
+        self.anim_speed_entry.insert(0, "50")
+        self.anim_speed_entry.pack(fill="x", padx=10, pady=(0, 10))
 
-        customtkinter.CTkButton(right_col, text="DISPLAY TEXT", command=self.display_text, height=40).pack(fill="x", padx=10, pady=20)
+        customtkinter.CTkButton(right_col, text="DISPLAY TEXT", command=self.display_text, height=40).pack(fill="x",
+                                                                                                           padx=10,
+                                                                                                           pady=20)
 
         self.font_size_entry.bind("<KeyRelease>", self.update_text_preview)
         self.pos_x_entry.bind("<KeyRelease>", self.update_text_preview)
@@ -2860,78 +3064,108 @@ class App(customtkinter.CTk):
 
     def create_designer_frame(self):
         frame = customtkinter.CTkFrame(self, fg_color="transparent")
-        frame.grid_columnconfigure(1, weight=1); frame.grid_rowconfigure(0, weight=1)
-        
+        frame.grid_columnconfigure(1, weight=1);
+        frame.grid_rowconfigure(0, weight=1)
+
         left_col = customtkinter.CTkFrame(frame, width=200)
         left_col.grid(row=0, column=0, sticky="nsw", padx=(0, 20))
 
         tools_frame = customtkinter.CTkFrame(left_col)
         tools_frame.pack(fill="x", padx=10, pady=10)
         customtkinter.CTkLabel(tools_frame, text="Tools").pack()
-        self.tool_pencil_btn = customtkinter.CTkButton(tools_frame, text="Pencil", command=lambda: self.set_active_tool("pencil"), fg_color="gray25"); self.tool_pencil_btn.pack(fill="x", pady=2)
-        self.tool_eraser_btn = customtkinter.CTkButton(tools_frame, text="Eraser", command=lambda: self.set_active_tool("eraser"), fg_color="transparent"); self.tool_eraser_btn.pack(fill="x", pady=2)
-        self.tool_fill_btn = customtkinter.CTkButton(tools_frame, text="Fill Bucket", command=lambda: self.set_active_tool("fill"), fg_color="transparent"); self.tool_fill_btn.pack(fill="x", pady=2)
-        self.tool_eyedropper_btn = customtkinter.CTkButton(tools_frame, text="Eyedropper", command=lambda: self.set_active_tool("eyedropper"), fg_color="transparent"); self.tool_eyedropper_btn.pack(fill="x", pady=2)
-        
+        self.tool_pencil_btn = customtkinter.CTkButton(tools_frame, text="Pencil",
+                                                       command=lambda: self.set_active_tool("pencil"),
+                                                       fg_color="gray25");
+        self.tool_pencil_btn.pack(fill="x", pady=2)
+        self.tool_eraser_btn = customtkinter.CTkButton(tools_frame, text="Eraser",
+                                                       command=lambda: self.set_active_tool("eraser"),
+                                                       fg_color="transparent");
+        self.tool_eraser_btn.pack(fill="x", pady=2)
+        self.tool_fill_btn = customtkinter.CTkButton(tools_frame, text="Fill Bucket",
+                                                     command=lambda: self.set_active_tool("fill"),
+                                                     fg_color="transparent");
+        self.tool_fill_btn.pack(fill="x", pady=2)
+        self.tool_eyedropper_btn = customtkinter.CTkButton(tools_frame, text="Eyedropper",
+                                                           command=lambda: self.set_active_tool("eyedropper"),
+                                                           fg_color="transparent");
+        self.tool_eyedropper_btn.pack(fill="x", pady=2)
+
         color_frame = customtkinter.CTkFrame(left_col)
         color_frame.pack(fill="x", padx=10, pady=10)
         customtkinter.CTkLabel(color_frame, text="Color").pack()
-        self.color_preview_label = customtkinter.CTkLabel(color_frame, text="", fg_color=current_draw_color, height=30, corner_radius=5); self.color_preview_label.pack(fill="x", pady=5)
+        self.color_preview_label = customtkinter.CTkLabel(color_frame, text="", fg_color=current_draw_color, height=30,
+                                                          corner_radius=5);
+        self.color_preview_label.pack(fill="x", pady=5)
         customtkinter.CTkButton(color_frame, text="Choose Color", command=self.choose_drawing_color).pack(fill="x")
-        
+
         actions_frame = customtkinter.CTkFrame(left_col)
         actions_frame.pack(fill="x", padx=10, pady=10)
         self.is_live_push_enabled = customtkinter.BooleanVar(value=False)
-        customtkinter.CTkCheckBox(actions_frame, text="Live Push to Pixoo", variable=self.is_live_push_enabled).pack(anchor="w")
-        customtkinter.CTkButton(actions_frame, text="Push Manually", command=self.push_canvas_to_pixoo).pack(fill="x", pady=5)
-        customtkinter.CTkButton(actions_frame, text="Clear Frame", command=self.clear_designer_canvas).pack(fill="x", pady=5)
-        customtkinter.CTkButton(actions_frame, text="Load Image to Frame", command=self.browse_and_load_image).pack(fill="x", pady=5)
-        customtkinter.CTkButton(actions_frame, text="Save Frame as PNG", command=self.save_canvas_image).pack(fill="x", pady=5)
-        
+        customtkinter.CTkCheckBox(actions_frame, text="Live Push to Pixoo", variable=self.is_live_push_enabled).pack(
+            anchor="w")
+        customtkinter.CTkButton(actions_frame, text="Push Manually", command=self.push_canvas_to_pixoo).pack(fill="x",
+                                                                                                             pady=5)
+        customtkinter.CTkButton(actions_frame, text="Clear Frame", command=self.clear_designer_canvas).pack(fill="x",
+                                                                                                            pady=5)
+        customtkinter.CTkButton(actions_frame, text="Load Image to Frame", command=self.browse_and_load_image).pack(
+            fill="x", pady=5)
+        customtkinter.CTkButton(actions_frame, text="Save Frame as PNG", command=self.save_canvas_image).pack(fill="x",
+                                                                                                              pady=5)
+
         mid_col = customtkinter.CTkFrame(frame, fg_color="transparent")
         mid_col.grid(row=0, column=1, sticky="nsew")
         mid_col.grid_rowconfigure(0, weight=1)
         mid_col.grid_columnconfigure(0, weight=1)
-        
+
         canvas_container = customtkinter.CTkFrame(mid_col)
         canvas_container.pack(expand=True, anchor="center")
-        self.designer_canvas = customtkinter.CTkCanvas(canvas_container, width=512, height=512, bg='#000000', highlightthickness=0)
+        self.designer_canvas = customtkinter.CTkCanvas(canvas_container, width=512, height=512, bg='#000000',
+                                                       highlightthickness=0)
         self.designer_canvas.pack()
         self.designer_canvas.bind("<Button-1>", self.handle_canvas_click)
         self.designer_canvas.bind("<B1-Motion>", self.handle_canvas_drag)
         self.designer_canvas.bind("<ButtonRelease-1>", self.handle_canvas_release)
-        
+
         anim_ui_frame = customtkinter.CTkFrame(mid_col)
-        anim_ui_frame.pack(fill="x", pady=(20,0))
+        anim_ui_frame.pack(fill="x", pady=(20, 0))
         anim_ui_frame.grid_columnconfigure(0, weight=3)
         anim_ui_frame.grid_columnconfigure(1, weight=1)
-        
-        self.designer_frame_listbox = customtkinter.CTkScrollableFrame(anim_ui_frame, label_text="Animation Frames", height=120, orientation="horizontal")
-        self.designer_frame_listbox.grid(row=0, column=0, sticky="ew", padx=(0,10))
-        
+
+        self.designer_frame_listbox = customtkinter.CTkScrollableFrame(anim_ui_frame, label_text="Animation Frames",
+                                                                       height=120, orientation="horizontal")
+        self.designer_frame_listbox.grid(row=0, column=0, sticky="ew", padx=(0, 10))
+
         anim_controls = customtkinter.CTkFrame(anim_ui_frame)
         anim_controls.grid(row=0, column=1, sticky="ns")
-        
+
         btn_frame = customtkinter.CTkFrame(anim_controls, fg_color="transparent")
         btn_frame.pack(fill="x", pady=5)
-        customtkinter.CTkButton(btn_frame, text="Add", command=self.add_animation_frame).pack(side="left", expand=True, fill="x", padx=2)
-        customtkinter.CTkButton(btn_frame, text="Dupe", command=self.duplicate_animation_frame).pack(side="left", expand=True, fill="x", padx=2)
-        customtkinter.CTkButton(btn_frame, text="Del", command=self.remove_animation_frame).pack(side="left", expand=True, fill="x", padx=2)
-        
+        customtkinter.CTkButton(btn_frame, text="Add", command=self.add_animation_frame).pack(side="left", expand=True,
+                                                                                              fill="x", padx=2)
+        customtkinter.CTkButton(btn_frame, text="Dupe", command=self.duplicate_animation_frame).pack(side="left",
+                                                                                                     expand=True,
+                                                                                                     fill="x", padx=2)
+        customtkinter.CTkButton(btn_frame, text="Del", command=self.remove_animation_frame).pack(side="left",
+                                                                                                 expand=True, fill="x",
+                                                                                                 padx=2)
+
         self.onion_skin_enabled = customtkinter.BooleanVar(value=True)
-        customtkinter.CTkCheckBox(anim_controls, text="Onion Skin", variable=self.onion_skin_enabled, command=self.toggle_onion_skin).pack(anchor="w", padx=5)
-        
+        customtkinter.CTkCheckBox(anim_controls, text="Onion Skin", variable=self.onion_skin_enabled,
+                                  command=self.toggle_onion_skin).pack(anchor="w", padx=5)
+
         play_frame = customtkinter.CTkFrame(anim_controls, fg_color="transparent")
         play_frame.pack(fill="x", pady=5)
         play_frame.grid_columnconfigure(2, weight=1)
         customtkinter.CTkLabel(play_frame, text="FPS:").grid(row=0, column=0)
         self.anim_fps_entry = customtkinter.CTkEntry(play_frame, width=50)
-        self.anim_fps_entry.insert(0,"10")
+        self.anim_fps_entry.insert(0, "10")
         self.anim_fps_entry.grid(row=0, column=1, padx=5)
-        customtkinter.CTkButton(play_frame, text="Play", command=self.start_pixel_animation).grid(row=0, column=2, sticky="ew")
-        
-        customtkinter.CTkButton(anim_controls, text="Export as GIF", command=self.export_animation_as_gif).pack(fill="x", padx=5, pady=(0,5))
-        
+        customtkinter.CTkButton(play_frame, text="Play", command=self.start_pixel_animation).grid(row=0, column=2,
+                                                                                                  sticky="ew")
+
+        customtkinter.CTkButton(anim_controls, text="Export as GIF", command=self.export_animation_as_gif).pack(
+            fill="x", padx=5, pady=(0, 5))
+
         return frame
 
     def create_webcam_frame(self):
@@ -2945,10 +3179,14 @@ class App(customtkinter.CTk):
         customtkinter.CTkLabel(left_col, text="Live Controls", font=self.large_font).pack(padx=10, pady=10, anchor="w")
         self.webcam_device_combobox = customtkinter.CTkComboBox(left_col, values=["No webcams found"])
         self.webcam_device_combobox.pack(fill="x", padx=10, pady=5)
-        self.webcam_refresh_button = customtkinter.CTkButton(left_col, text="Find Webcams", command=self.start_webcam_discovery)
+        self.webcam_refresh_button = customtkinter.CTkButton(left_col, text="Find Webcams",
+                                                             command=self.start_webcam_discovery)
         self.webcam_refresh_button.pack(fill="x", padx=10, pady=5)
-        customtkinter.CTkButton(left_col, text="START WEBCAM", command=self.start_webcam, height=35).pack(fill="x", padx=10, pady=10)
-        self.webcam_capture_button = customtkinter.CTkButton(left_col, text="Capture Frame", command=self.capture_webcam_frame, state="disabled")
+        customtkinter.CTkButton(left_col, text="START WEBCAM", command=self.start_webcam, height=35).pack(fill="x",
+                                                                                                          padx=10,
+                                                                                                          pady=10)
+        self.webcam_capture_button = customtkinter.CTkButton(left_col, text="Capture Frame",
+                                                             command=self.capture_webcam_frame, state="disabled")
         self.webcam_capture_button.pack(fill="x", padx=10, pady=5)
 
         right_col = customtkinter.CTkFrame(frame)
@@ -2960,13 +3198,19 @@ class App(customtkinter.CTk):
         self.webcam_listbox_frame.grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
 
         slideshow_frame = customtkinter.CTkFrame(right_col)
-        slideshow_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=(0,10))
-        slideshow_frame.grid_columnconfigure((0,1,2,3), weight=1)
+        slideshow_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=(0, 10))
+        slideshow_frame.grid_columnconfigure((0, 1, 2, 3), weight=1)
 
-        self.webcam_interval_entry = customtkinter.CTkEntry(slideshow_frame, placeholder_text="Interval (s)"); self.webcam_interval_entry.insert(0,"5"); self.webcam_interval_entry.grid(row=0, column=0, sticky="ew", padx=(0,5))
+        self.webcam_interval_entry = customtkinter.CTkEntry(slideshow_frame, placeholder_text="Interval (s)");
+        self.webcam_interval_entry.insert(0, "5");
+        self.webcam_interval_entry.grid(row=0, column=0, sticky="ew", padx=(0, 5))
         self.webcam_shuffle_var = customtkinter.BooleanVar(value=False)
-        customtkinter.CTkCheckBox(slideshow_frame, text="Shuffle", variable=self.webcam_shuffle_var).grid(row=0, column=1, sticky="w", padx=5)
-        customtkinter.CTkButton(slideshow_frame, text="Start Slideshow", command=self.start_webcam_slideshow).grid(row=0, column=2, columnspan=2, sticky="ew", padx=5)
+        customtkinter.CTkCheckBox(slideshow_frame, text="Shuffle", variable=self.webcam_shuffle_var).grid(row=0,
+                                                                                                          column=1,
+                                                                                                          sticky="w",
+                                                                                                          padx=5)
+        customtkinter.CTkButton(slideshow_frame, text="Start Slideshow", command=self.start_webcam_slideshow).grid(
+            row=0, column=2, columnspan=2, sticky="ew", padx=5)
 
         return frame
 
@@ -2974,25 +3218,34 @@ class App(customtkinter.CTk):
         frame = customtkinter.CTkFrame(self, fg_color="transparent")
         frame.grid_columnconfigure(0, weight=1)
 
-        customtkinter.CTkLabel(frame, text="Audio Visualizer", font=self.large_font).pack(anchor="center", pady=(0,20))
+        customtkinter.CTkLabel(frame, text="Audio Visualizer", font=self.large_font).pack(anchor="center", pady=(0, 20))
 
-        customtkinter.CTkLabel(frame, text="This visualizer captures audio playing on your PC.\nSelect your main speakers or headphones from the list.", justify="center").pack(pady=10)
+        customtkinter.CTkLabel(frame,
+                               text="This visualizer captures audio playing on your PC.\nSelect your main speakers or headphones from the list.",
+                               justify="center").pack(pady=10)
 
         device_frame = customtkinter.CTkFrame(frame)
         device_frame.pack(fill="x", pady=10)
         device_frame.grid_columnconfigure(0, weight=1)
         self.device_listbox = customtkinter.CTkComboBox(device_frame, values=[])
-        self.device_listbox.grid(row=0, column=0, sticky="ew", padx=(10,5))
-        customtkinter.CTkButton(device_frame, text="Refresh", command=self.populate_audio_devices, width=80).grid(row=0, column=1, padx=(5,10))
+        self.device_listbox.grid(row=0, column=0, sticky="ew", padx=(10, 5))
+        customtkinter.CTkButton(device_frame, text="Refresh", command=self.populate_audio_devices, width=80).grid(row=0,
+                                                                                                                  column=1,
+                                                                                                                  padx=(
+                                                                                                                      5,
+                                                                                                                      10))
 
         effect_frame = customtkinter.CTkFrame(frame)
         effect_frame.pack(fill="x", pady=10)
         customtkinter.CTkLabel(effect_frame, text="Effect:").pack(side="left", padx=10)
-        self.eq_effect_combobox = customtkinter.CTkComboBox(effect_frame, values=["Classic Bars", "Radial Pulse", "Vortex"])
+        self.eq_effect_combobox = customtkinter.CTkComboBox(effect_frame,
+                                                            values=["Classic Bars", "Radial Pulse", "Vortex"])
         self.eq_effect_combobox.set("Classic Bars")
-        self.eq_effect_combobox.pack(side="left", expand=True, fill="x", padx=(0,10))
+        self.eq_effect_combobox.pack(side="left", expand=True, fill="x", padx=(0, 10))
 
-        customtkinter.CTkButton(frame, text="START VISUALIZER", command=self.start_equalizer, height=40).pack(fill="x", pady=20, ipady=10)
+        customtkinter.CTkButton(frame, text="START VISUALIZER", command=self.start_equalizer, height=40).pack(fill="x",
+                                                                                                              pady=20,
+                                                                                                              ipady=10)
 
         return frame
 
@@ -3000,7 +3253,7 @@ class App(customtkinter.CTk):
         frame = customtkinter.CTkFrame(self, fg_color="transparent")
         frame.grid_columnconfigure(0, weight=1)
 
-        customtkinter.CTkLabel(frame, text="System Monitor", font=self.large_font).pack(anchor="center", pady=(0,20))
+        customtkinter.CTkLabel(frame, text="System Monitor", font=self.large_font).pack(anchor="center", pady=(0, 20))
 
         options_frame = customtkinter.CTkFrame(frame)
         options_frame.pack(pady=10)
@@ -3010,15 +3263,21 @@ class App(customtkinter.CTk):
         self.gpu_var = customtkinter.BooleanVar(value=NVIDIA_GPU_SUPPORT)
         self.network_var = customtkinter.BooleanVar(value=False)
 
-        customtkinter.CTkCheckBox(options_frame, text="CPU (Total %)", variable=self.cpu_total_var).pack(anchor="w", padx=20, pady=10)
-        customtkinter.CTkCheckBox(options_frame, text="RAM (%)", variable=self.ram_var).pack(anchor="w", padx=20, pady=10)
+        customtkinter.CTkCheckBox(options_frame, text="CPU (Total %)", variable=self.cpu_total_var).pack(anchor="w",
+                                                                                                         padx=20,
+                                                                                                         pady=10)
+        customtkinter.CTkCheckBox(options_frame, text="RAM (%)", variable=self.ram_var).pack(anchor="w", padx=20,
+                                                                                             pady=10)
         gpu_cb = customtkinter.CTkCheckBox(options_frame, text="GPU (NVIDIA)", variable=self.gpu_var)
         gpu_cb.pack(anchor="w", padx=20, pady=10)
         if not NVIDIA_GPU_SUPPORT:
             gpu_cb.configure(state="disabled")
-        customtkinter.CTkCheckBox(options_frame, text="Network (KB/s)", variable=self.network_var).pack(anchor="w", padx=20, pady=10)
+        customtkinter.CTkCheckBox(options_frame, text="Network (KB/s)", variable=self.network_var).pack(anchor="w",
+                                                                                                        padx=20,
+                                                                                                        pady=10)
 
-        customtkinter.CTkButton(frame, text="START MONITOR", command=self.start_advanced_sysmon, height=40).pack(fill="x", pady=20, ipady=10)
+        customtkinter.CTkButton(frame, text="START MONITOR", command=self.start_advanced_sysmon, height=40).pack(
+            fill="x", pady=20, ipady=10)
 
         return frame
 
@@ -3033,18 +3292,20 @@ class App(customtkinter.CTk):
         left_col.grid(row=0, column=0, sticky="nsew", padx=(0, 20))
         left_col.grid_rowconfigure(2, weight=1)
 
-        customtkinter.CTkLabel(left_col, text="Calendar Configuration", font=self.large_font).pack(anchor="w", padx=10, pady=10)
-        customtkinter.CTkLabel(left_col, text="Add public or private iCalendar (.ics) URLs below.", justify="left").pack(anchor="w", padx=10)
-        
+        customtkinter.CTkLabel(left_col, text="Calendar Configuration", font=self.large_font).pack(anchor="w", padx=10,
+                                                                                                   pady=10)
+        customtkinter.CTkLabel(left_col, text="Add public or private iCalendar (.ics) URLs below.",
+                               justify="left").pack(anchor="w", padx=10)
+
         url_frame = customtkinter.CTkFrame(left_col)
-        url_frame.pack(fill="x", padx=10, pady=(10,10))
+        url_frame.pack(fill="x", padx=10, pady=(10, 10))
         url_frame.grid_columnconfigure(0, weight=1)
         self.calendar_url_entry = customtkinter.CTkEntry(url_frame, placeholder_text="Paste .ics URL here")
-        self.calendar_url_entry.grid(row=0, column=0, sticky="ew", padx=(0,5))
+        self.calendar_url_entry.grid(row=0, column=0, sticky="ew", padx=(0, 5))
         customtkinter.CTkButton(url_frame, text="Add", command=self.add_calendar_url, width=60).grid(row=0, column=1)
 
         self.calendar_listbox_frame = customtkinter.CTkScrollableFrame(left_col, label_text="Your Calendar URLs")
-        self.calendar_listbox_frame.pack(fill="both", expand=True, padx=10, pady=(0,10))
+        self.calendar_listbox_frame.pack(fill="both", expand=True, padx=10, pady=(0, 10))
         for url in calendar_urls:
             self.add_item_to_list_frame(self.calendar_listbox_frame, url, url, calendar_urls)
 
@@ -3052,17 +3313,21 @@ class App(customtkinter.CTk):
         right_col = customtkinter.CTkFrame(frame)
         right_col.grid(row=0, column=1, sticky="nsew")
 
-        customtkinter.CTkLabel(right_col, text="Display Settings", font=self.large_font).pack(padx=10, pady=10, anchor="w")
+        customtkinter.CTkLabel(right_col, text="Display Settings", font=self.large_font).pack(padx=10, pady=10,
+                                                                                              anchor="w")
 
         customtkinter.CTkLabel(right_col, text="Scroll Speed (ms frame delay):").pack(anchor="w", padx=10)
-        self.calendar_speed_entry = customtkinter.CTkEntry(right_col); self.calendar_speed_entry.insert(0, "33")
-        self.calendar_speed_entry.pack(fill="x", padx=10, pady=(0,10))
+        self.calendar_speed_entry = customtkinter.CTkEntry(right_col);
+        self.calendar_speed_entry.insert(0, "33")
+        self.calendar_speed_entry.pack(fill="x", padx=10, pady=(0, 10))
 
         customtkinter.CTkLabel(right_col, text="Refresh Interval (minutes):").pack(anchor="w", padx=10)
-        self.calendar_refresh_entry = customtkinter.CTkEntry(right_col); self.calendar_refresh_entry.insert(0, "15")
-        self.calendar_refresh_entry.pack(fill="x", padx=10, pady=(0,10))
-        
-        customtkinter.CTkButton(right_col, text="START CALENDAR", command=self.start_calendar_display, height=40).pack(fill="x", padx=10, pady=20)
+        self.calendar_refresh_entry = customtkinter.CTkEntry(right_col);
+        self.calendar_refresh_entry.insert(0, "15")
+        self.calendar_refresh_entry.pack(fill="x", padx=10, pady=(0, 10))
+
+        customtkinter.CTkButton(right_col, text="START CALENDAR", command=self.start_calendar_display, height=40).pack(
+            fill="x", padx=10, pady=20)
 
         return frame
 
@@ -3079,14 +3344,14 @@ class App(customtkinter.CTk):
         customtkinter.CTkLabel(left_col, text="RSS Feeds", font=self.large_font).pack(anchor="w", padx=10, pady=10)
 
         url_frame = customtkinter.CTkFrame(left_col)
-        url_frame.pack(fill="x", padx=10, pady=(0,10))
+        url_frame.pack(fill="x", padx=10, pady=(0, 10))
         url_frame.grid_columnconfigure(0, weight=1)
         self.rss_url_entry = customtkinter.CTkEntry(url_frame, placeholder_text="Add new RSS feed URL")
-        self.rss_url_entry.grid(row=0, column=0, sticky="ew", padx=(0,5))
+        self.rss_url_entry.grid(row=0, column=0, sticky="ew", padx=(0, 5))
         customtkinter.CTkButton(url_frame, text="Add", command=self.add_rss_feed, width=60).grid(row=0, column=1)
 
         self.rss_listbox_frame = customtkinter.CTkScrollableFrame(left_col, label_text="Your Feeds")
-        self.rss_listbox_frame.pack(fill="both", expand=True, padx=10, pady=(0,10))
+        self.rss_listbox_frame.pack(fill="both", expand=True, padx=10, pady=(0, 10))
         for url in rss_feed_urls:
             self.add_item_to_list_frame(self.rss_listbox_frame, url, url, rss_feed_urls)
 
@@ -3096,14 +3361,18 @@ class App(customtkinter.CTk):
         customtkinter.CTkLabel(right_col, text="Settings", font=self.large_font).pack(padx=10, pady=10, anchor="w")
 
         customtkinter.CTkLabel(right_col, text="Delay Per Headline (s):").pack(anchor="w", padx=10)
-        self.rss_delay_entry = customtkinter.CTkEntry(right_col); self.rss_delay_entry.insert(0, "5")
-        self.rss_delay_entry.pack(fill="x", padx=10, pady=(0,10))
+        self.rss_delay_entry = customtkinter.CTkEntry(right_col);
+        self.rss_delay_entry.insert(0, "5")
+        self.rss_delay_entry.pack(fill="x", padx=10, pady=(0, 10))
 
         customtkinter.CTkLabel(right_col, text="Scroll Speed (ms):").pack(anchor="w", padx=10)
-        self.rss_speed_entry = customtkinter.CTkEntry(right_col); self.rss_speed_entry.insert(0, "35")
-        self.rss_speed_entry.pack(fill="x", padx=10, pady=(0,10))
+        self.rss_speed_entry = customtkinter.CTkEntry(right_col);
+        self.rss_speed_entry.insert(0, "35")
+        self.rss_speed_entry.pack(fill="x", padx=10, pady=(0, 10))
 
-        customtkinter.CTkButton(right_col, text="START RSS FEED", command=self.start_rss_feed, height=40).pack(fill="x", padx=10, pady=20)
+        customtkinter.CTkButton(right_col, text="START RSS FEED", command=self.start_rss_feed, height=40).pack(fill="x",
+                                                                                                               padx=10,
+                                                                                                               pady=20)
 
         return frame
 
@@ -3111,59 +3380,77 @@ class App(customtkinter.CTk):
         frame = customtkinter.CTkFrame(self, fg_color="transparent")
         frame.grid_columnconfigure(0, weight=1)
 
-        customtkinter.CTkLabel(frame, text="Spotify 'Now Playing'", font=self.large_font).pack(anchor="center", pady=(0,20))
+        customtkinter.CTkLabel(frame, text="Spotify 'Now Playing'", font=self.large_font).pack(anchor="center",
+                                                                                               pady=(0, 20))
 
         auth_frame = customtkinter.CTkFrame(frame)
         auth_frame.pack(fill="x", pady=10)
-        customtkinter.CTkLabel(auth_frame, text="Spotify Client ID:").pack(anchor="w", padx=10, pady=(10,0))
-        self.spotify_client_id_entry = customtkinter.CTkEntry(auth_frame, placeholder_text="Enter your Client ID from Spotify Developer Dashboard")
+        customtkinter.CTkLabel(auth_frame, text="Spotify Client ID:").pack(anchor="w", padx=10, pady=(10, 0))
+        self.spotify_client_id_entry = customtkinter.CTkEntry(auth_frame,
+                                                              placeholder_text="Enter your Client ID from Spotify Developer Dashboard")
         self.spotify_client_id_entry.insert(0, DEFAULT_SPOTIFY_CLIENT_ID)
-        self.spotify_client_id_entry.pack(fill="x", padx=10, pady=(0,10))
-        customtkinter.CTkLabel(auth_frame, text="Spotify Client Secret:").pack(anchor="w", padx=10, pady=(10,0))
-        self.spotify_client_secret_entry = customtkinter.CTkEntry(auth_frame, placeholder_text="Enter your Client Secret from Spotify Developer Dashboard", show="*")
+        self.spotify_client_id_entry.pack(fill="x", padx=10, pady=(0, 10))
+        customtkinter.CTkLabel(auth_frame, text="Spotify Client Secret:").pack(anchor="w", padx=10, pady=(10, 0))
+        self.spotify_client_secret_entry = customtkinter.CTkEntry(auth_frame,
+                                                                  placeholder_text="Enter your Client Secret from Spotify Developer Dashboard",
+                                                                  show="*")
         self.spotify_client_secret_entry.insert(0, DEFAULT_SPOTIFY_CLIENT_SECRET)
-        self.spotify_client_secret_entry.pack(fill="x", padx=10, pady=(0,10))
-        
-        customtkinter.CTkLabel(auth_frame, text="Make sure to add 'http://127.0.0.1:8888/callback' as a Redirect URI in your Spotify App settings.", font=self.label_font, text_color="grey").pack(padx=10)
+        self.spotify_client_secret_entry.pack(fill="x", padx=10, pady=(0, 10))
 
-        customtkinter.CTkButton(auth_frame, text="Authenticate with Spotify", command=self.handle_spotify_auth).pack(fill="x", padx=10, pady=10)
-        self.spotify_status_label = customtkinter.CTkLabel(auth_frame, text="Status: Not Authenticated", text_color="orange")
-        self.spotify_status_label.pack(padx=10, pady=(0,10))
-        
+        customtkinter.CTkLabel(auth_frame,
+                               text="Make sure to add 'http://127.0.0.1:8888/callback' as a Redirect URI in your Spotify App settings.",
+                               font=self.label_font, text_color="grey").pack(padx=10)
+
+        customtkinter.CTkButton(auth_frame, text="Authenticate with Spotify", command=self.handle_spotify_auth).pack(
+            fill="x", padx=10, pady=10)
+        self.spotify_status_label = customtkinter.CTkLabel(auth_frame, text="Status: Not Authenticated",
+                                                           text_color="orange")
+        self.spotify_status_label.pack(padx=10, pady=(0, 10))
+
         options_frame = customtkinter.CTkFrame(frame)
         options_frame.pack(fill="x", pady=10)
         self.spotify_show_lyrics_var = customtkinter.BooleanVar(value=True)
-        customtkinter.CTkCheckBox(options_frame, text="[ALPHA] Show Synced Lyrics (via lrclib.net, if available)", variable=self.spotify_show_lyrics_var).pack(anchor="w", padx=10, pady=10)
+        customtkinter.CTkCheckBox(options_frame, text="[ALPHA] Show Synced Lyrics (via lrclib.net, if available)",
+                                  variable=self.spotify_show_lyrics_var).pack(anchor="w", padx=10, pady=10)
 
-        customtkinter.CTkButton(frame, text="START SPOTIFY DISPLAY", command=self.start_spotify_display, height=40).pack(fill="x", pady=20, ipady=10)
-        
+        customtkinter.CTkButton(frame, text="START SPOTIFY DISPLAY", command=self.start_spotify_display,
+                                height=40).pack(fill="x", pady=20, ipady=10)
+
         return frame
 
     def create_ai_frame(self):
         frame = customtkinter.CTkFrame(self, fg_color="transparent")
         frame.grid_columnconfigure(0, weight=1)
 
-        customtkinter.CTkLabel(frame, text="AI Image Generation", font=self.large_font).pack(anchor="center", pady=(0,20))
+        customtkinter.CTkLabel(frame, text="AI Image Generation", font=self.large_font).pack(anchor="center",
+                                                                                             pady=(0, 20))
 
         customtkinter.CTkLabel(frame, text="Image Description Prompt:").pack(anchor="w", padx=10)
         self.ai_prompt_entry = customtkinter.CTkTextbox(frame, height=100)
-        self.ai_prompt_entry.pack(fill="x", expand=True, padx=10, pady=(0,10))
+        self.ai_prompt_entry.pack(fill="x", expand=True, padx=10, pady=(0, 10))
 
         options_frame = customtkinter.CTkFrame(frame)
         options_frame.pack(fill="x", padx=10, pady=10)
         self.pixel_style_var = customtkinter.BooleanVar(value=True)
         self.hd_style_var = customtkinter.BooleanVar(value=False)
-        customtkinter.CTkCheckBox(options_frame, text="Pixel Art Style (Recommended)", variable=self.pixel_style_var).pack(anchor="w", padx=10, pady=5)
-        customtkinter.CTkCheckBox(options_frame, text="HD Quality (Slower, uses more keywords)", variable=self.hd_style_var).pack(anchor="w", padx=10, pady=5)
+        customtkinter.CTkCheckBox(options_frame, text="Pixel Art Style (Recommended)",
+                                  variable=self.pixel_style_var).pack(anchor="w", padx=10, pady=5)
+        customtkinter.CTkCheckBox(options_frame, text="HD Quality (Slower, uses more keywords)",
+                                  variable=self.hd_style_var).pack(anchor="w", padx=10, pady=5)
 
         self.ai_status_label = customtkinter.CTkLabel(frame, text="Status: Ready")
         self.ai_status_label.pack(pady=5)
 
         btn_frame = customtkinter.CTkFrame(frame, fg_color="transparent")
         btn_frame.pack(fill="x", padx=10, pady=5)
-        btn_frame.grid_columnconfigure((0,1), weight=1)
-        customtkinter.CTkButton(btn_frame, text="GENERATE IMAGE", command=self.start_ai_image_generation, height=35).grid(row=0, column=0, sticky="ew", padx=(0,5))
-        customtkinter.CTkButton(btn_frame, text="Save Last Image", command=self.save_ai_image, height=35).grid(row=0, column=1, sticky="ew", padx=(5,0))
+        btn_frame.grid_columnconfigure((0, 1), weight=1)
+        customtkinter.CTkButton(btn_frame, text="GENERATE IMAGE", command=self.start_ai_image_generation,
+                                height=35).grid(row=0, column=0, sticky="ew", padx=(0, 5))
+        customtkinter.CTkButton(btn_frame, text="Save Last Image", command=self.save_ai_image, height=35).grid(row=0,
+                                                                                                               column=1,
+                                                                                                               sticky="ew",
+                                                                                                               padx=(5,
+                                                                                                                     0))
 
         customtkinter.CTkLabel(frame, text="Powered by Pollinations.ai").pack(pady=10)
 
@@ -3174,7 +3461,9 @@ class App(customtkinter.CTk):
         frame.grid_columnconfigure(0, weight=1)
         frame.grid_rowconfigure(5, weight=1)
 
-        customtkinter.CTkLabel(frame, text="Divoom Cloud Gallery Browser", font=self.large_font).grid(row=0, column=0, sticky="w", padx=10, pady=10)
+        customtkinter.CTkLabel(frame, text="Divoom Cloud Gallery Browser", font=self.large_font).grid(row=0, column=0,
+                                                                                                      sticky="w",
+                                                                                                      padx=10, pady=10)
 
         # --- Authentication Frame ---
         auth_frame = customtkinter.CTkFrame(frame)
@@ -3187,20 +3476,22 @@ class App(customtkinter.CTk):
         self.divoom_password_entry.grid(row=0, column=1, padx=(5, 10), pady=5, sticky="ew")
         self.divoom_remember_me_var = customtkinter.BooleanVar()
         self.divoom_remember_me_check = customtkinter.CTkCheckBox(auth_frame, text="Remember Me",
-                                                                 variable=self.divoom_remember_me_var)
+                                                                  variable=self.divoom_remember_me_var)
         self.divoom_remember_me_check.grid(row=1, column=0, padx=10, pady=(0, 5), sticky="w")
-        
+
         # Auto-populate fields from config
         if DIV_LOGIN_EMAIL:
             self.divoom_email_entry.insert(0, DIV_LOGIN_EMAIL)
         if DIV_LOGIN_PASSWORD:
             self.divoom_password_entry.insert(0, DIV_LOGIN_PASSWORD)
             self.divoom_remember_me_var.set(True)
-            
-        self.divoom_login_button = customtkinter.CTkButton(auth_frame, text="Login to Divoom Cloud", command=self._handle_divoom_login)
+
+        self.divoom_login_button = customtkinter.CTkButton(auth_frame, text="Login to Divoom Cloud",
+                                                           command=self._handle_divoom_login)
         self.divoom_login_button.grid(row=1, column=0, columnspan=2, padx=10, pady=(0, 5), sticky="ew")
-        
-        self.divoom_login_status = customtkinter.CTkLabel(auth_frame, text="Cloud Status: Logged Out (Login Required)", text_color="orange")
+
+        self.divoom_login_status = customtkinter.CTkLabel(auth_frame, text="Cloud Status: Logged Out (Login Required)",
+                                                          text_color="orange")
         self.divoom_login_status.grid(row=2, column=0, columnspan=2, padx=10, pady=(0, 5), sticky="w")
 
         # --- Controls Frame ---
@@ -3211,37 +3502,52 @@ class App(customtkinter.CTk):
 
         self.gallery_page_label = customtkinter.CTkLabel(control_frame, text="Page 1/1")
         self.gallery_page_label.grid(row=0, column=0, padx=10, pady=5)
-        
-        self.gallery_prev_button = customtkinter.CTkButton(control_frame, text="< Prev", command=lambda: self.navigate_gallery(-1), state="disabled", width=60)
+
+        self.gallery_prev_button = customtkinter.CTkButton(control_frame, text="< Prev",
+                                                           command=lambda: self.navigate_gallery(-1), state="disabled",
+                                                           width=60)
         self.gallery_prev_button.grid(row=0, column=1, padx=5, pady=5, sticky="ew")
 
         self.gallery_next_button = customtkinter.CTkButton(control_frame, text="Next >", command=lambda: self.navigate_gallery(1), state="disabled", width=60)
         self.gallery_next_button.grid(row=0, column=2, padx=5, pady=5, sticky="ew")
-        
+
+        # Old cloud model checkbox
+        self.gallery_enable_cloud_v1_var = customtkinter.BooleanVar(value=False)
+        self.gallery_enable_cloud_v1 = customtkinter.CTkCheckBox(control_frame, text="Old (Timebox) Cloud",
+                                  variable=self.gallery_enable_cloud_v1_var,
+                                  command=lambda: self.load_gallery_page(1, True))
+        self.gallery_enable_cloud_v1.grid(row=0, column=3, padx=5, pady=5, sticky="ew")
+
         # Sort Option
-        customtkinter.CTkLabel(control_frame, text="Sort:").grid(row=0, column=3, padx=(10, 2), pady=5, sticky="e")
+        customtkinter.CTkLabel(control_frame, text="Sort:").grid(row=0, column=4, padx=(10, 2), pady=5, sticky="e")
         self.gallery_sort_var = customtkinter.StringVar(value="Latest")
-        self.gallery_sort_combobox = customtkinter.CTkComboBox(control_frame, values=["Latest", "Hottest"], variable=self.gallery_sort_var, width=90, command=lambda e: self.load_gallery_page(1))
-        self.gallery_sort_combobox.grid(row=0, column=4, padx=2, pady=5, sticky="ew")
+        self.gallery_sort_combobox = customtkinter.CTkComboBox(control_frame, values=["Latest", "Hottest"],
+                                                               variable=self.gallery_sort_var, width=90,
+                                                               command=lambda e: self.load_gallery_page(1))
+        self.gallery_sort_combobox.grid(row=0, column=5, padx=2, pady=5, sticky="ew")
 
         # Size Option
-        customtkinter.CTkLabel(control_frame, text="Size:").grid(row=0, column=5, padx=(10, 2), pady=5, sticky="e")
+        customtkinter.CTkLabel(control_frame, text="Size:").grid(row=0, column=6, padx=(10, 2), pady=5, sticky="e")
         self.gallery_size_var = customtkinter.StringVar(value="All")
         # Maps to: All=0, 16=1, 32=2, 64=4, 128=16, 256=32
-        self.gallery_size_combobox = customtkinter.CTkComboBox(control_frame, values=["All", "16x16", "32x32", "64x64"], variable=self.gallery_size_var, width=100, command=lambda e: self.load_gallery_page(1))
-        self.gallery_size_combobox.grid(row=0, column=6, padx=2, pady=5, sticky="ew")
+        self.gallery_size_combobox = customtkinter.CTkComboBox(control_frame, values=["All", "16x16", "32x32", "64x64"],
+                                                               variable=self.gallery_size_var, width=100,
+                                                               command=lambda e: self.load_gallery_page(1))
+        self.gallery_size_combobox.grid(row=0, column=7, padx=2, pady=5, sticky="ew")
 
         # Refresh Button - Reloads CURRENT page, not always page 1
-        self.gallery_refresh_button = customtkinter.CTkButton(control_frame, text="↻", width=30, command=lambda: self.load_gallery_page(self.current_gallery_page, force=True))
-        self.gallery_refresh_button.grid(row=0, column=7, padx=10, pady=5, sticky="ew")
-        
+        self.gallery_refresh_button = customtkinter.CTkButton(control_frame, text="↻", width=30,
+                                                              command=lambda: self.load_gallery_page(
+                                                                  self.current_gallery_page, force=True))
+        self.gallery_refresh_button.grid(row=0, column=8, padx=10, pady=5, sticky="ew")
+
         self.gallery_status_label = customtkinter.CTkLabel(frame, text="Status: Please Log In", text_color="red")
         self.gallery_status_label.grid(row=4, column=0, sticky="w", padx=10)
 
         self.gallery_scroll_frame = customtkinter.CTkScrollableFrame(frame, label_text="Artwork")
         self.gallery_scroll_frame.grid(row=5, column=0, sticky="nsew", padx=10, pady=(0, 10))
-        self.gallery_scroll_frame.grid_columnconfigure((0, 1, 2, 3), weight=1) 
-        
+        self.gallery_scroll_frame.grid_columnconfigure((0, 1, 2, 3), weight=1)
+
         return frame
 
     def _handle_divoom_login(self):
@@ -3256,9 +3562,9 @@ class App(customtkinter.CTk):
         self.divoom_login_button.configure(state="disabled")
 
         def login_task():
-            global DIV_LOGIN_EMAIL, DIV_LOGIN_PASSWORD # Need globals here for saving
+            global DIV_LOGIN_EMAIL, DIV_LOGIN_PASSWORD  # Need globals here for saving
             if divoom_cloud_login(email, password):
-                
+
                 if self.divoom_remember_me_var.get():
                     DIV_LOGIN_EMAIL = email
                     DIV_LOGIN_PASSWORD = password
@@ -3266,12 +3572,12 @@ class App(customtkinter.CTk):
                     DIV_LOGIN_EMAIL = ""
                     DIV_LOGIN_PASSWORD = ""
                 save_config(app_config)
-                
+
                 self.after(0, self._update_divoom_login_status, True)
-                self.after(500, lambda: self.load_gallery_page(1)) # Auto-load gallery on success
+                self.after(500, lambda: self.load_gallery_page(1))  # Auto-load gallery on success
             else:
                 self.after(0, self._update_divoom_login_status, False)
-        
+
         threading.Thread(target=login_task, daemon=True).start()
 
     def _update_divoom_login_status(self, success: bool):
@@ -3283,19 +3589,20 @@ class App(customtkinter.CTk):
             self.gallery_status_label.configure(text="Status: Loading Gallery...", text_color="grey")
         else:
             self.divoom_login_status.configure(text="Cloud Status: Login Failed (Check credentials)", text_color="red")
-            self.gallery_status_label.configure(text="Status: Authentication required to view gallery.", text_color="red")
-            
+            self.gallery_status_label.configure(text="Status: Authentication required to view gallery.",
+                                                text_color="red")
+
     def load_gallery_page(self, page_num, force=False):
         """Initiates the loading of a specific gallery page in a background thread."""
         global DIV_TOKEN, DIV_USER_ID
-        
-        if not DIV_TOKEN or DIV_USER_ID == "0":
+
+        if not DIV_TOKEN or DIV_USER_ID == 0:
             self.gallery_status_label.configure(text="Status: Please log in to Divoom Cloud first.", text_color="red")
             return
-            
+
         # Allow reload if forced (Refresh button), otherwise prevent double-loading
-        if not force and self.current_gallery_page == page_num and self.artwork_thumbnails: 
-            return 
+        if not force and self.current_gallery_page == page_num and self.artwork_thumbnails:
+            return
 
         self.gallery_status_label.configure(text=f"Status: Loading Page {page_num}...")
         self.gallery_prev_button.configure(state="disabled")
@@ -3307,45 +3614,51 @@ class App(customtkinter.CTk):
             widget.destroy()
         self.artwork_thumbnails.clear()
 
+        use_cloud_v1 = self.gallery_enable_cloud_v1_var.get()
+
+        # TODO: Make the selection more precise
         sort_value = 0 if self.gallery_sort_var.get() == "Latest" else 1
-        
+
         # Get Size Value
         size_str = self.gallery_size_var.get()
-        size_map = {"All": 0, "16x16": 1, "32x32": 2, "64x64": 4}
+        size_map = {"11x11": 0, "16x16": 1}  if use_cloud_v1 else {"All": 0, "16x16": 1, "32x32": 2, "64x64": 4}
         size_value = size_map.get(size_str, 0)
-        
-        threading.Thread(target=self._load_gallery_data_task, args=(page_num, sort_value, size_value), daemon=True).start()
-    
+
+        threading.Thread(target=self._load_gallery_data_task, args=(page_num, use_cloud_v1, sort_value, size_value),
+                         daemon=True).start()
+
     def navigate_gallery(self, direction):
         """Handles Next/Prev buttons."""
         new_page = self.current_gallery_page + direction
-        # Simple bounds check. Since we use infinite scroll logic, 
+        # Simple bounds check. Since we use infinite scroll logic,
         # total_gallery_pages will be (current + 1) if there's more content.
         if new_page >= 1:
-             self.load_gallery_page(new_page)    
+            self.load_gallery_page(new_page)
 
-    def _load_gallery_data_task(self, page_num, sort_value, size_value):
+    def _load_gallery_data_task(self, page_num, use_cloud_v1, sort_value, size_value):
         """Worker thread to fetch data and update the GUI."""
         # Pass the size_value to the fetch function
-        art_list, total_pages = fetch_cloud_gallery_list(page=page_num, sort_type=sort_value, file_size=size_value)
-        
+        logging.debug(f"size_value={size_value}")
+        art_list, total_pages = fetch_cloud_gallery_list_v1(page=page_num, file_size=size_value) if use_cloud_v1 \
+            else fetch_cloud_gallery_list_v2(page=page_num, file_size=size_value)
+
         self.after(0, self._update_gallery_ui, art_list, total_pages, page_num)
 
     def _update_gallery_ui(self, art_list, total_pages, page_num):
         self.current_gallery_page = page_num
         self.total_gallery_pages = total_pages
-        
+
         row, col = 0, 0
         thumb_size = 96
-        
+
         # Clear previous buttons
         for widget in self.gallery_scroll_frame.winfo_children():
             widget.destroy()
-        
+
         if not art_list:
             self.gallery_status_label.configure(text="Status: No artwork found.", text_color="orange")
             return
-            
+
         for i, artwork in enumerate(art_list):
 
             if artwork.get("HideFlag") == 1:
@@ -3353,24 +3666,27 @@ class App(customtkinter.CTk):
 
             file_id = artwork.get("FileId")
             if not file_id: file_id = artwork.get("GalleryId")
-            if not file_id: continue 
-            
+            if not file_id: continue
+
             file_name = artwork.get("FileName", str(file_id))
             user_name = artwork.get("UserName", "Unknown")
-            
+
             status_tags = ""
             if artwork.get("IsAddNew") == 1:
-                status_tags += " 🆕" # New Upload / Rising
+                status_tags += " 🆕"  # New Upload / Rising
             if artwork.get("IsAddRecommend") == 1:
-                status_tags += " 🌟" # Recommended / Featured
-            
+                status_tags += " 🌟"  # Recommended / Featured
+
             tile_frame = customtkinter.CTkFrame(self.gallery_scroll_frame)
             tile_frame.grid(row=row, column=col, padx=10, pady=10, sticky="ew")
-            
-            btn_command = lambda f_id=file_id, f_name=file_name: threading.Thread(target=display_cloud_artwork_task, args=(f_id, f_name), daemon=True).start()
-            
+
+            btn_command = lambda f_id=file_id, f_name=file_name: threading.Thread(target=display_cloud_artwork_task,
+                                                                                  args=(f_id, f_name),
+                                                                                  daemon=True).start()
+
             # Create Placeholder Button
-            img_button = customtkinter.CTkButton(tile_frame, text=f"Loading...", command=None, width=thumb_size, height=thumb_size)
+            img_button = customtkinter.CTkButton(tile_frame, text=f"Loading...", command=None, width=thumb_size,
+                                                 height=thumb_size)
             img_button.pack(pady=(5, 0), padx=5)
 
             # Start Lazy Loader
@@ -3378,15 +3694,16 @@ class App(customtkinter.CTk):
 
             # Add the status tags to the label
             label_text = f"{file_name}\nby {user_name}{status_tags}"
-            
+
             # Set recommended colour and icon
             text_color = "orange" if "🌟" in status_tags else ("white")
-            
-            details_label = customtkinter.CTkLabel(tile_frame, text=label_text, text_color=text_color, anchor="center", justify="center", wraplength=thumb_size + 20, font=self.label_font)
+
+            details_label = customtkinter.CTkLabel(tile_frame, text=label_text, text_color=text_color, anchor="center",
+                                                   justify="center", wraplength=thumb_size + 20, font=self.label_font)
             details_label.pack(pady=(0, 5), padx=5)
 
             col += 1
-            if col > 3: 
+            if col > 3:
                 col = 0
                 row += 1
 
@@ -3400,20 +3717,20 @@ class App(customtkinter.CTk):
         """Run on main thread to create UI image and set its command."""
         try:
             ctk_thumb = customtkinter.CTkImage(light_image=pil_img, dark_image=pil_img, size=(96, 96))
-            
+
             # Cache it
             self.artwork_thumbnails[str(file_id)] = ctk_thumb
             btn_command = lambda data=artwork_data, thumb=pil_img: self.open_details_page(data, thumb)
-            
+
             # Update Button
             btn_widget.configure(
-                image=ctk_thumb, 
-                text="", 
-                state="normal", 
+                image=ctk_thumb,
+                text="",
+                state="normal",
                 fg_color="transparent",
                 command=btn_command  # <-- Set the command here
             )
-            
+
         except Exception as e:
             logging.error(f"[Thumb] UI Update failed for {file_id}: {e}")
 
@@ -3422,16 +3739,16 @@ class App(customtkinter.CTk):
         try:
             # Check Cache
             if str(file_id) in self.artwork_thumbnails:
-                 thumb_img = self.artwork_thumbnails[str(file_id)]
-                 self.after(0, lambda: btn_widget.configure(image=thumb_img, text=""))
-                 return
+                thumb_img = self.artwork_thumbnails[str(file_id)]
+                self.after(0, lambda: btn_widget.configure(image=thumb_img, text=""))
+                return
 
             url = f"{DIV_FILE_URL}/{file_id}"
             resp = requests.get(url, timeout=10)
-            
+
             if resp.status_code == 200:
                 pixel_bean = PixelBeanDecoder.decode_stream(io.BytesIO(resp.content))
-                
+
                 if pixel_bean:
                     img = pixel_bean.get_frame_image(1).convert("RGB")
                     img = img.resize((96, 96), Image.Resampling.NEAREST)
@@ -3442,7 +3759,7 @@ class App(customtkinter.CTk):
                     logging.warning(f"[Thumb] Decode returned None for {file_id}")
             else:
                 logging.warning(f"[Thumb] HTTP {resp.status_code} for {file_id}")
-                    
+
         except Exception as e:
             logging.warning(f"[Thumb] Failed for {file_id}: {e}")
 
@@ -3468,40 +3785,41 @@ class App(customtkinter.CTk):
         customtkinter.CTkLabel(center_frame, text="Fabkury", font=body_font, justify="center").pack()
         customtkinter.CTkLabel(center_frame, text="redphx", font=body_font, justify="center").pack()
 
-        customtkinter.CTkLabel(center_frame, text="https://github.com/tidyhf/Pixoo64-Advanced-Tools", font=author_font).pack(pady=30)
+        customtkinter.CTkLabel(center_frame, text="https://github.com/tidyhf/Pixoo64-Advanced-Tools",
+                               font=author_font).pack(pady=30)
 
         return frame
 
     def open_details_page(self, artwork_data, thumbnail_image):
         """Creates a new Toplevel window to show artwork details, GIF, and comments."""
-    
+
         file_id = artwork_data.get("FileId")
         file_name = artwork_data.get("FileName", str(file_id))
         gallery_id = artwork_data.get("GalleryId", 0)
-        like_count = artwork_data.get("LikeCnt", 0) # Get the like count
+        like_count = artwork_data.get("LikeCnt", 0)  # Get the like count
 
         # Create the new pop-up window
         details_window = customtkinter.CTkToplevel(self)
         details_window.title(f"Details: {file_name}")
         details_window.geometry("800x600")
-        
+
         # Create a threading Event to signal the background threads to stop
         stop_event = threading.Event()
-        
+
         # Make window modal and link to parent
         details_window.transient(self)
-        details_window.grab_set()
-        
+        #details_window.grab_set() TODO: fix "window not viewable"
+
         # When the 'X' button is clicked, set the event and then destroy the window
         def on_popup_close():
             logging.info("Popup closing, setting stop event for threads.")
             stop_event.set()
             details_window.destroy()
-        
+
         details_window.protocol("WM_DELETE_WINDOW", on_popup_close)
 
         # Configure main grid
-        details_window.grid_rowconfigure(2, weight=1) # Row 2 (tabs) is now weighted
+        details_window.grid_rowconfigure(2, weight=1)  # Row 2 (tabs) is now weighted
         details_window.grid_columnconfigure(1, weight=1)
 
         # --- Title ---
@@ -3514,14 +3832,14 @@ class App(customtkinter.CTk):
         # Show the static thumbnail immediately
         preview_img = customtkinter.CTkImage(light_image=thumbnail_image, dark_image=thumbnail_image, size=(256, 256))
         gif_preview_label.configure(image=preview_img)
-        
+
         # --- Likes Label ---
         like_label = customtkinter.CTkLabel(details_window, text=f"❤️ {like_count}", font=self.large_font)
         like_label.grid(row=2, column=0, padx=10, pady=0, sticky="n")
-    
+
         # --- Right Pane (Tabs) ---
         right_pane = customtkinter.CTkFrame(details_window, fg_color="transparent")
-        right_pane.grid(row=1, column=1, rowspan=2, padx=10, pady=(0, 10), sticky="nsew") # Spans 2 rows
+        right_pane.grid(row=1, column=1, rowspan=2, padx=10, pady=(0, 10), sticky="nsew")  # Spans 2 rows
         right_pane.grid_rowconfigure(0, weight=1)
         right_pane.grid_columnconfigure(0, weight=1)
 
@@ -3540,34 +3858,37 @@ class App(customtkinter.CTk):
                 while not stop_event.is_set():
                     frame_image = frames[frame_idx]
                     photo_image = ImageTk.PhotoImage(frame_image)
-                    
+
                     try:
                         label_widget.after(0, lambda w=label_widget, img=photo_image: w.configure(image=img))
                     except Exception:
                         # Widget was destroyed, stop the loop
                         logging.info("Animation label widget destroyed, stopping animation thread.")
                         break
-                    
-                    label_widget.image = photo_image 
+
+                    label_widget.image = photo_image
                     frame_idx = (frame_idx + 1) % len(frames)
-                    
+
                     stop_event.wait(delay_ms / 1000.0)
             except Exception:
                 logging.info("Animation label thread stopped (widget destroyed).")
 
         # --- Bottom Button Bar ---
         button_frame = customtkinter.CTkFrame(details_window, fg_color="transparent")
-        button_frame.grid(row=3, column=0, columnspan=2, padx=10, pady=10, sticky="ew") # Now in Row 3
+        button_frame.grid(row=3, column=0, columnspan=2, padx=10, pady=10, sticky="ew")  # Now in Row 3
         button_frame.grid_columnconfigure((0, 1), weight=1)
 
         display_button = customtkinter.CTkButton(button_frame, text="Display on Pixoo", height=40,
-                                                 command=lambda f_id=file_id, f_name=file_name: threading.Thread(target=display_cloud_artwork_task, args=(f_id, f_name), daemon=True).start())
+                                                 command=lambda f_id=file_id, f_name=file_name: threading.Thread(
+                                                     target=display_cloud_artwork_task, args=(f_id, f_name),
+                                                     daemon=True).start())
         display_button.grid(row=0, column=0, padx=(0, 5), sticky="ew")
 
         download_button = customtkinter.CTkButton(button_frame, text="Download", height=40,
-                                                command=lambda w=details_window, f_name=file_name: self.handle_artwork_download(w, f_name))
+                                                  command=lambda w=details_window,
+                                                                 f_name=file_name: self.handle_artwork_download(w,
+                                                                                                                f_name))
         download_button.grid(row=0, column=1, padx=(5, 0), sticky="ew")
-
 
         # --- BACKGROUND LOADING THREAD ---
         def load_details_task(stop_event):
@@ -3578,13 +3899,15 @@ class App(customtkinter.CTk):
                 pixel_bean = download_and_decode_pixel_bean(file_id)
                 # Store the bean for the download button
                 if details_window.winfo_exists():
-                    details_window.pixel_bean = pixel_bean 
+                    details_window.pixel_bean = pixel_bean
             except Exception as e:
                 logging.error(f"Failed to download/decode bean: {e}")
                 if not stop_event.is_set():
-                    try: gif_preview_label.after(0, lambda: gif_preview_label.configure(text="Error loading preview."))
-                    except Exception: pass
-            
+                    try:
+                        gif_preview_label.after(0, lambda: gif_preview_label.configure(text="Error loading preview."))
+                    except Exception:
+                        pass
+
             if stop_event.is_set(): return
 
             if pixel_bean and pixel_bean.total_frames > 1:
@@ -3592,57 +3915,80 @@ class App(customtkinter.CTk):
                 for i in range(1, pixel_bean.total_frames + 1):
                     img = pixel_bean.get_frame_image(i).resize((256, 256), Image.Resampling.NEAREST)
                     frames.append(img)
-                
+
                 # Clear "loading" text and start animation
-                try: gif_preview_label.after(0, lambda: gif_preview_label.configure(text=""))
-                except Exception: pass
-                
+                try:
+                    gif_preview_label.after(0, lambda: gif_preview_label.configure(text=""))
+                except Exception:
+                    pass
+
                 if stop_event.is_set(): return
-                threading.Thread(target=_animate_gif_on_label, args=(gif_preview_label, frames, pixel_bean.speed, stop_event), daemon=True).start()
-            
+                threading.Thread(target=_animate_gif_on_label,
+                                 args=(gif_preview_label, frames, pixel_bean.speed, stop_event), daemon=True).start()
+
             elif pixel_bean:
                 # Static image, just update the preview and clear text
                 img = pixel_bean.get_frame_image(1).resize((256, 256), Image.Resampling.NEAREST)
                 ctk_img = customtkinter.CTkImage(light_image=img, dark_image=img, size=(256, 256))
-                try: gif_preview_label.after(0, lambda: gif_preview_label.configure(image=ctk_img, text=""))
-                except Exception: pass
+                try:
+                    gif_preview_label.after(0, lambda: gif_preview_label.configure(image=ctk_img, text=""))
+                except Exception:
+                    pass
 
             if stop_event.is_set(): return
 
             # 2. Fetch Comments (with error handling)
-            try: comments_frame.after(0, lambda: customtkinter.CTkLabel(comments_frame, text="Loading comments...").pack(anchor="w", padx=5, pady=2))
-            except Exception: pass
-            
+            try:
+                comments_frame.after(0, lambda: customtkinter.CTkLabel(comments_frame, text="Loading comments...").pack(
+                    anchor="w", padx=5, pady=2))
+            except Exception:
+                pass
+
             try:
                 comments = fetch_artwork_comments(gallery_id)
                 if stop_event.is_set(): return
 
-                try: comments_frame.after(0, lambda: [widget.destroy() for widget in comments_frame.winfo_children()])
-                except Exception: pass
-                
+                try:
+                    comments_frame.after(0, lambda: [widget.destroy() for widget in comments_frame.winfo_children()])
+                except Exception:
+                    pass
+
                 for comment in comments:
                     if stop_event.is_set(): break
-                    try: comments_frame.after(0, lambda c=comment: customtkinter.CTkLabel(comments_frame, text=c, wraplength=350, justify="left", anchor="w").pack(anchor="w", fill="x", padx=5, pady=5))
-                    except Exception: pass
+                    try:
+                        comments_frame.after(0, lambda c=comment: customtkinter.CTkLabel(comments_frame, text=c,
+                                                                                         wraplength=350, justify="left",
+                                                                                         anchor="w").pack(anchor="w",
+                                                                                                          fill="x",
+                                                                                                          padx=5,
+                                                                                                          pady=5))
+                    except Exception:
+                        pass
             except Exception as e:
                 logging.error(f"Failed to load comments: {e}")
                 if not stop_event.is_set():
                     try:
-                        comments_frame.after(0, lambda: [widget.destroy() for widget in comments_frame.winfo_children()])
-                        comments_frame.after(0, lambda: customtkinter.CTkLabel(comments_frame, text="Error loading comments.", text_color="red").pack(anchor="w", padx=5, pady=2))
-                    except Exception: pass
+                        comments_frame.after(0,
+                                             lambda: [widget.destroy() for widget in comments_frame.winfo_children()])
+                        comments_frame.after(0, lambda: customtkinter.CTkLabel(comments_frame,
+                                                                               text="Error loading comments.",
+                                                                               text_color="red").pack(anchor="w",
+                                                                                                      padx=5, pady=2))
+                    except Exception:
+                        pass
 
         # Start the background loading
         threading.Thread(target=load_details_task, args=(stop_event,), daemon=True).start()
-        
+
     def handle_artwork_download(self, details_window, file_name):
         """Saves the artwork from the details page pop-up."""
         if not hasattr(details_window, 'pixel_bean') or not details_window.pixel_bean:
-            messagebox.showerror("Error", "Artwork data (PixelBean) is not loaded yet. Please wait.", parent=details_window)
+            messagebox.showerror("Error", "Artwork data (PixelBean) is not loaded yet. Please wait.",
+                                 parent=details_window)
             return
 
         pixel_bean = details_window.pixel_bean
-        
+
         # Sanitize filename
         safe_name = "".join(c for c in file_name if c.isalnum() or c in (" ", "_", "-")).rstrip()
         if not safe_name:
@@ -3663,11 +4009,11 @@ class App(customtkinter.CTk):
             filetypes=file_types,
             title="Save Artwork As",
             initialfile=initial_file,
-            parent=details_window # Ensure dialog is on top
+            parent=details_window  # Ensure dialog is on top
         )
-        
+
         if not path:
-            return # User cancelled
+            return  # User cancelled
 
         try:
             if pixel_bean.total_frames > 1:
@@ -3675,30 +4021,30 @@ class App(customtkinter.CTk):
                 frames = []
                 for i in range(1, pixel_bean.total_frames + 1):
                     frames.append(pixel_bean.get_frame_image(i).convert("RGB"))
-                
-                duration_ms = max(30, pixel_bean.speed) # Divoom speed is in ms
+
+                duration_ms = max(30, pixel_bean.speed)  # Divoom speed is in ms
                 frames[0].save(path, save_all=True, append_images=frames[1:], duration=duration_ms, loop=0)
             else:
                 # Save as PNG
                 img = pixel_bean.get_frame_image(1)
                 img.save(path, "PNG")
-            
+
             messagebox.showinfo("Success", f"Artwork saved successfully to:\n{path}", parent=details_window)
         except Exception as e:
             logging.error(f"Failed to save artwork: {e}")
             messagebox.showerror("Error", f"Failed to save artwork:\n{e}", parent=details_window)
 
-
     def on_closing(self):
         stop_all_activity()
         # IMPORTANT: Clear references to customtkinter images before closing
         if hasattr(self, 'artwork_thumbnails'):
-            self.artwork_thumbnails.clear() # Corrected indentation here
+            self.artwork_thumbnails.clear()  # Corrected indentation here
         save_config(app_config)
         if NVIDIA_GPU_SUPPORT:
             pynvml.nvmlShutdown()
         self.destroy()
-        
+
+
 if __name__ == "__main__":
     app = App()
     app.mainloop()
