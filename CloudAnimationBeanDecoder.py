@@ -193,7 +193,10 @@ class PixelBean(object):
         return img
 
 class FileFormat(Enum):
-    OLD_PIC = 1
+    OLD_PIC11PX = 1
+    OLD_ANIM11PX = 2
+    OLD_PIC16PX = 3
+    OLD_ANIM16PX = 4
     PIC_MULTIPLE = 17
     ANIM_SINGLE = 9  
     ANIM_MULTIPLE = 18  
@@ -254,19 +257,34 @@ class OldPicDecoder(BaseDecoder):
         if len(content) % bytes_per_frame != 0:
             raise Exception("byte array length does not match subByte array lenth")
 
+        #total_frames = len(content) // bytes_per_frame
+        #frames_data = [content[i*bytes_per_frame : (i+1)*bytes_per_frame] for i in range(total_frames)]
+
         # this must be exactly one frame
-        total_frames = [content]
+        total_frames = 1
+        frames_data = [content]
+        return PixelBean(total_frames, 200, pixels, pixels, self._compact(frames_data, total_frames, height=pixels, width=pixels))
 
-        #content = b'\x00' + self._fp.read()
-        #encrypted_data = bytearray(len(content) - 4)
-        #for i in range(len(content)):
-        #    if i - 4 >= 0: encrypted_data[i - 4] = content[i]
+class OldAnimDecoder(BaseDecoder):
+    def decode(self):
+        content = self._fp.read()
+        frames_data = bytearray(len(content) - 3)
+        for i in range(3, len(content)):
+            frames_data[i - 3] = content[i]
+        speed = unpack('>H', content[1:3])[0]
 
-        #speed = unpack('>H', content[2:4])[0]
-        #decrypted_data = self._decrypt_aes(encrypted_data)
-        #total_frames = len(decrypted_data) // 768
-        #frames_data = [decrypted_data[i*768 : (i+1)*768] for i in range(total_frames)]
-        return PixelBean(1, 200, pixels, pixels, self._compact(total_frames, 1, height=pixels, width=pixels))
+        # it could be that this file format has 768bytes (16px) long frames.
+        pixels = 11
+        bytes_per_frame = 363
+        if len(frames_data) % 363 != 0:
+            bytes_per_frame = 768
+            if len(frames_data) % bytes_per_frame != 0:
+                raise Exception("byte array length does not match subByte array lenth")
+            pixels = 16
+
+        total_frames = len(frames_data) // bytes_per_frame
+        frames_data = [content[i*bytes_per_frame : (i+1)*bytes_per_frame] for i in range(total_frames)]
+        return PixelBean(total_frames, speed, pixels, pixels, self._compact(frames_data, total_frames, height=pixels, width=pixels))
 
 
 class AnimSingleDecoder(BaseDecoder):
@@ -394,8 +412,9 @@ class PixelBeanDecoder(object):
                 logging.warning(f"Unsupported file format ID: {file_format}")
                 return None
 
-            # or fmt == FileFormat.OLD_PIC2
-            if fmt == FileFormat.OLD_PIC : return OldPicDecoder(fp).decode()
+
+            if fmt == FileFormat.OLD_PIC11PX or fmt == FileFormat.OLD_PIC16PX: return OldPicDecoder(fp).decode() # TODO: does  work too?
+            elif fmt == FileFormat.OLD_ANIM11PX or fmt == FileFormat.OLD_ANIM16PX: return OldAnimDecoder(fp).decode() # TODO: does fmt == FileFormat.OLD_ANIM2(4) work too?
             elif fmt == FileFormat.ANIM_SINGLE: return AnimSingleDecoder(fp).decode()
             elif fmt == FileFormat.ANIM_MULTIPLE: return AnimMultiDecoder(fp).decode()
             elif fmt == FileFormat.PIC_MULTIPLE: return PicMultiDecoder(fp).decode()
@@ -1390,6 +1409,8 @@ def display_cloud_artwork_task(file_id, filename):
 
 
 def fetch_artwork_comments(gallery_id):
+    if gallery_id is 0:
+        return ["There is no comment function on the cloud v1 version"]
     """Fetches all comments for a given gallery ID."""
     global DIV_USER_ID, DIV_TOKEN
     if not DIV_TOKEN or DIV_USER_ID == 0:
@@ -3515,11 +3536,13 @@ class App(customtkinter.CTk):
         self.gallery_enable_cloud_v1_var = customtkinter.BooleanVar(value=False)
         self.gallery_enable_cloud_v1 = customtkinter.CTkCheckBox(control_frame, text="Old (Timebox) Cloud",
                                   variable=self.gallery_enable_cloud_v1_var,
-                                  command=lambda: self.load_gallery_page(1, True))
+                                  command=lambda: self._update_sort_and_size()
+        )
         self.gallery_enable_cloud_v1.grid(row=0, column=3, padx=5, pady=5, sticky="ew")
 
         # Sort Option
-        customtkinter.CTkLabel(control_frame, text="Sort:").grid(row=0, column=4, padx=(10, 2), pady=5, sticky="e")
+        self.gallery_sort_label = customtkinter.CTkLabel(control_frame, text="Sort:")
+        self.gallery_sort_label.grid(row=0, column=4, padx=(10, 2), pady=5, sticky="e")
         self.gallery_sort_var = customtkinter.StringVar(value="Latest")
         self.gallery_sort_combobox = customtkinter.CTkComboBox(control_frame, values=["Latest", "Hottest"],
                                                                variable=self.gallery_sort_var, width=90,
@@ -3592,6 +3615,26 @@ class App(customtkinter.CTk):
             self.gallery_status_label.configure(text="Status: Authentication required to view gallery.",
                                                 text_color="red")
 
+    def _update_sort_and_size(self):
+        use_cloud_v1 = self.gallery_enable_cloud_v1_var.get()
+        if use_cloud_v1:
+            sizes=["11x11", "16x16"]
+            self.gallery_sort_label.configure(text="Category:")
+            values = ["Latest", "Divoom", "Popular", "Own Uploads"]
+        else:
+            sizes=["All", "16x16", "32x32", "64x64"]
+            self.gallery_sort_label.configure(text="Sort:")
+            values = ["Latest", "Hottest"]
+
+        self.gallery_size_var.set(sizes[0])
+        self.gallery_size_combobox.configure(values=sizes)
+
+        self.gallery_sort_var.set(values[0])
+        self.gallery_sort_combobox.configure(values=values)
+
+        self.load_gallery_page(1, True)
+
+
     def load_gallery_page(self, page_num, force=False):
         """Initiates the loading of a specific gallery page in a background thread."""
         global DIV_TOKEN, DIV_USER_ID
@@ -3616,8 +3659,12 @@ class App(customtkinter.CTk):
 
         use_cloud_v1 = self.gallery_enable_cloud_v1_var.get()
 
-        # TODO: Make the selection more precise
-        sort_value = 0 if self.gallery_sort_var.get() == "Latest" else 1
+        # Get Sort Value
+        sort_str = self.gallery_sort_var.get()
+        sort_map = {"Divoom": CloudGalleryCategory.DIVOOM, "Popular": CloudGalleryCategory.POPULAR, "New": CloudGalleryCategory.NEW, "Own Uploads": CloudGalleryCategory.OWN_UPLOADS} if use_cloud_v1\
+            else {"Latest": 0, "Hottest": 1}
+        sort_value = sort_map.get(sort_str, CloudGalleryCategory.NEW if use_cloud_v1 else 0)
+        #sort_value = 0 if self.gallery_sort_var.get() == "Latest" else 1
 
         # Get Size Value
         size_str = self.gallery_size_var.get()
@@ -3639,8 +3686,8 @@ class App(customtkinter.CTk):
         """Worker thread to fetch data and update the GUI."""
         # Pass the size_value to the fetch function
         logging.debug(f"size_value={size_value}")
-        art_list, total_pages = fetch_cloud_gallery_list_v1(page=page_num, file_size=size_value) if use_cloud_v1 \
-            else fetch_cloud_gallery_list_v2(page=page_num, file_size=size_value)
+        art_list, total_pages = fetch_cloud_gallery_list_v1(page=page_num, category= sort_value, file_size=size_value) if use_cloud_v1 \
+            else fetch_cloud_gallery_list_v2(page=page_num, sort_type=sort_value, file_size=size_value)
 
         self.after(0, self._update_gallery_ui, art_list, total_pages, page_num)
 
