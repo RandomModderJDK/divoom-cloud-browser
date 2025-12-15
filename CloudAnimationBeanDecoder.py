@@ -1198,7 +1198,7 @@ def draw_vortex(data):
 
 # --- Divoom Cloud Functions ---
 
-def divoom_cloud_login(email: str, password: str) -> bool:
+def divoom_cloud_login(email: str, password: str):
     global DIV_USER_ID, DIV_TOKEN, DIV_LOGIN_EMAIL, DIV_LOGIN_PASSWORD
     DIV_LOGIN_EMAIL = email
     DIV_LOGIN_PASSWORD = password
@@ -1219,7 +1219,7 @@ def divoom_cloud_login(email: str, password: str) -> bool:
             DIV_USER_ID = data.get("UserId", 0)
             DIV_TOKEN = data.get("Token", "") # Session Token
             logging.info(f"Divoom Cloud Login successful for UserID: {DIV_USER_ID}")
-            return True
+            return DIV_USER_ID, DIV_TOKEN
         else:
             logging.error(f"Divoom Login failed: {data.get('ReturnMessage')}")
             return False
@@ -1238,14 +1238,15 @@ class CloudGalleryCategory(Enum):
 
 # This is used for the timebox mini and timebox (maybe also timebox evo idk)
 # 0 means 11px and 1 means 16px
-def fetch_cloud_gallery_list_v1(page=1, per_page=24, category: CloudGalleryCategory = CloudGalleryCategory.NEW,
-                                file_size=0):
+def fetch_cloud_gallery_list_v1(page=1, per_page=24, start_num=None, end_num=None, category: CloudGalleryCategory = None, file_size=0):
+    if category is None:
+        category = CloudGalleryCategory.NEW
     global DIV_USER_ID, DIV_TOKEN
 
     url = f"{DIV_BASE_OLD_URL}/GetCategoryFileList"
 
-    start_num = ((page - 1) * per_page) + 1
-    end_num = start_num + per_page - 1
+    if start_num is None: start_num = ((page - 1) * per_page) + 1
+    if end_num is None: end_num = start_num + per_page - 1
 
     # 0 means 11px and 1 means 16px
     if file_size == 0:
@@ -1293,13 +1294,15 @@ def fetch_cloud_gallery_list_v1(page=1, per_page=24, category: CloudGalleryCateg
         return [], 1
 
 
-def fetch_cloud_gallery_list_v2(page=1, per_page=24, sort_type=0, file_size=0):
+# 0 means all, 1 means 16px, 2 means 32px, 3 means 64px
+# sort_type: 0 means Latest, 1 means Hottest
+def fetch_cloud_gallery_list_v2(page=1, per_page=24, start_num=None, end_num=None, sort_type=0, file_size=0):
     global DIV_USER_ID, DIV_TOKEN
 
     url = f"{DIV_BASE_URL}/GetCategoryFileListV2"
 
-    start_num = ((page - 1) * per_page) + 1
-    end_num = start_num + per_page - 1
+    if start_num is None: start_num = ((page - 1) * per_page) + 1
+    if end_num is None: end_num = start_num + per_page - 1
 
     size_val = str(file_size) if file_size > 0 else "63"
 
@@ -1409,7 +1412,7 @@ def display_cloud_artwork_task(file_id, filename):
 
 
 def fetch_artwork_comments(gallery_id):
-    if gallery_id is 0:
+    if gallery_id == 0:
         return ["There is no comment function on the cloud v1 version"]
     """Fetches all comments for a given gallery ID."""
     global DIV_USER_ID, DIV_TOKEN

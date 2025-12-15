@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="ChangeListManager">
-    <list default="true" id="5a0c0257-c4bd-40ca-bb2d-bd8865945b81" name="Changes" comment="add file list request for old cloud&#10;add file format decoder for type 1&#10;add checkbox for old cloud&#10;add test class">
+    <list default="true" id="5a0c0257-c4bd-40ca-bb2d-bd8865945b81" name="Changes" comment="Added support for animations for pixel size 11 and 16 on the old cloud&#10;Added support for static images for 16px images">
+      <change afterPath="$PROJECT_DIR$/backend_server.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/CloudAnimationBeanDecoder.py" beforeDir="false" afterPath="$PROJECT_DIR$/CloudAnimationBeanDecoder.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/test.py" beforeDir="false" afterPath="$PROJECT_DIR$/test.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -32,6 +34,9 @@
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
     <option name="SET_USER_NAME_GLOBALLY" value="false" />
   </component>
+  <component name="HttpClientOnboardingState">{
+  &quot;isOnboardingCommentShown&quot;: true
+}</component>
   <component name="ProjectColorInfo">{
   &quot;associatedIndex&quot;: 1
 }</component>
@@ -44,6 +49,7 @@
   &quot;keyToString&quot;: {
     &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
     &quot;Python.CloudAnimationBeanDecoder.executor&quot;: &quot;Run&quot;,
+    &quot;Python.backend_server.executor&quot;: &quot;Run&quot;,
     &quot;Python.main.executor&quot;: &quot;Run&quot;,
     &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
@@ -67,7 +73,7 @@
       <recent name="$PROJECT_DIR$" />
     </key>
   </component>
-  <component name="RunManager" selected="Python.CloudAnimationBeanDecoder">
+  <component name="RunManager" selected="Flask server.OldDivoomCloud">
     <configuration name="CloudAnimationBeanDecoder" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
       <module name="OldDivoomCloud" />
       <option name="ENV_FILES" value="" />
@@ -116,6 +122,30 @@
       <option name="INPUT_FILE" value="" />
       <method v="2" />
     </configuration>
+    <configuration name="backend_server" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+      <module name="OldDivoomCloud" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <envs>
+        <env name="PYTHONUNBUFFERED" value="1" />
+      </envs>
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/" />
+      <option name="IS_MODULE_SDK" value="true" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="RUN_TOOL" value="" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/backend_server.py" />
+      <option name="PARAMETERS" value="" />
+      <option name="SHOW_COMMAND_LINE" value="false" />
+      <option name="EMULATE_TERMINAL" value="false" />
+      <option name="MODULE_MODE" value="false" />
+      <option name="REDIRECT_INPUT" value="false" />
+      <option name="INPUT_FILE" value="" />
+      <method v="2" />
+    </configuration>
     <configuration name="test" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
       <module name="OldDivoomCloud" />
       <option name="ENV_FILES" value="" />
@@ -140,8 +170,33 @@
       <option name="INPUT_FILE" value="" />
       <method v="2" />
     </configuration>
+    <configuration name="OldDivoomCloud" type="Python.FlaskServer">
+      <module name="OldDivoomCloud" />
+      <option name="target" value="$PROJECT_DIR$/backend_server.py" />
+      <option name="targetType" value="PATH" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="" />
+      <option name="IS_MODULE_SDK" value="false" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="RUN_TOOL" value="" />
+      <option name="launchJavascriptDebuger" value="false" />
+      <method v="2" />
+    </configuration>
+    <list>
+      <item itemvalue="Flask server.OldDivoomCloud" />
+      <item itemvalue="Python.backend_server" />
+      <item itemvalue="Python.CloudAnimationBeanDecoder" />
+      <item itemvalue="Python.CloudAnimationBeanDecoder2" />
+      <item itemvalue="Python.test" />
+    </list>
     <recent_temporary>
       <list>
+        <item itemvalue="Python.backend_server" />
         <item itemvalue="Python.CloudAnimationBeanDecoder" />
         <item itemvalue="Python.CloudAnimationBeanDecoder2" />
         <item itemvalue="Python.test" />
@@ -166,7 +221,7 @@
       <workItem from="1765734534510" duration="3274000" />
       <workItem from="1765742815340" duration="8808000" />
       <workItem from="1765751862646" duration="9857000" />
-      <workItem from="1765801445735" duration="4503000" />
+      <workItem from="1765801445735" duration="25021000" />
     </task>
     <task id="LOCAL-00001" summary="initial commit">
       <option name="closed" value="true" />
@@ -192,7 +247,15 @@
       <option name="project" value="LOCAL" />
       <updated>1765759741656</updated>
     </task>
-    <option name="localTasksCounter" value="4" />
+    <task id="LOCAL-00004" summary="Added support for animations for pixel size 11 and 16 on the old cloud&#10;Added support for static images for 16px images">
+      <option name="closed" value="true" />
+      <created>1765820655546</created>
+      <option name="number" value="00004" />
+      <option name="presentableId" value="LOCAL-00004" />
+      <option name="project" value="LOCAL" />
+      <updated>1765820655546</updated>
+    </task>
+    <option name="localTasksCounter" value="5" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -201,7 +264,8 @@
   <component name="VcsManagerConfiguration">
     <MESSAGE value="initial commit" />
     <MESSAGE value="add file list request for old cloud&#10;add file format decoder for type 1&#10;add checkbox for old cloud&#10;add test class" />
-    <option name="LAST_COMMIT_MESSAGE" value="add file list request for old cloud&#10;add file format decoder for type 1&#10;add checkbox for old cloud&#10;add test class" />
+    <MESSAGE value="Added support for animations for pixel size 11 and 16 on the old cloud&#10;Added support for static images for 16px images" />
+    <option name="LAST_COMMIT_MESSAGE" value="Added support for animations for pixel size 11 and 16 on the old cloud&#10;Added support for static images for 16px images" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
@@ -215,6 +279,7 @@
     </breakpoint-manager>
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
+    <SUITE FILE_PATH="coverage/OldDivoomCloud$backend_server.coverage" NAME="backend_server Coverage Results" MODIFIED="1765841221176" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/" />
     <SUITE FILE_PATH="coverage/OldDivoomCloud$main.coverage" NAME="main Coverage Results" MODIFIED="1765748038497" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
     <SUITE FILE_PATH="coverage/OldDivoomCloud$CloudAnimationBeanDecoder.coverage" NAME="CloudAnimationBeanDecoder Coverage Results" MODIFIED="1765813407589" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
   </component>
