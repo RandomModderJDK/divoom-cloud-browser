@@ -16,8 +16,7 @@ import os
 import logging
 
 import asyncio
-from flask import Flask, jsonify, send_file
-from flask_restful import reqparse
+from flask import Flask, render_template, jsonify, send_file, request
 from flask_caching import Cache
 from PIL import Image
 
@@ -87,7 +86,7 @@ cache.init_app(app)
 
 @app.route('/')
 def hello_world():
-    return 'Hello, World!'
+    return render_template("index.html")
 
 # return gif or png to the client
 @app.route('/export/<path:file_id>')
@@ -104,6 +103,7 @@ async def cdn(file_id):
 @app.route('/export_to_ha/<path:file_id>')
 async def save_on_server(file_id):
     global EXPORT_TO_HA_FOLDER
+    # TODO: utilize the cache from flask that must have cached this requests becauuse nobody would export a random id to ha
     result = await download_and_export_as_png_or_gif_send_file_response(file_id, server_save_dir=EXPORT_TO_HA_FOLDER)
     if not isinstance(result, str):
         return jsonify({'success': False, 'msg': result})
@@ -177,19 +177,14 @@ async def download_and_export_as_png_or_gif_send_file_response(file_id, file_nam
 
 @app.route('/metadata_list')
 def list_category():
-    parser = reqparse.RequestParser()
-    parser.add_argument('start_no', type=int, help='Start number')
-    parser.add_argument('end_no', type=int, help='End number')
-    parser.add_argument('category', type=str, help='Category')
-    parser.add_argument('pixel_size', type=int, help='size for one frame - use 0 for 16-64px')
-    args = parser.parse_args()
-    start_no = args.start_no
-    end_no = args.end_no
-    category = args.category
-    pixel_size = args.pixel_size
+    start_no = request.args.get("start_no", type=lambda v: None if v is None else int(v)+1)
+    end_no = request.args.get("end_no", type=lambda v: None if v is None else int(v)+1)
+    category = request.args.get("category", type=lambda v: None if v is None else int(v))
+    pixel_size = request.args.get("pixel_size", 11, type=int)
 
     response = jsonify({'success': False})
-    if pixel_size == 11 or pixel_size is None:
+    if pixel_size == 11:
+        logging.debug("Pixel size is 11")
         art_list, _total_pages = CloudAnimationBeanDecoder.fetch_cloud_gallery_list_v1(start_num=start_no, end_num=end_no, category=category)
         response = jsonify({'success': True, 'data': art_list})
     return response
@@ -246,5 +241,5 @@ async def request_readable_exported_file(session, remote_artwork_metadata):
                     file.write(chunk)
 
 if __name__ == '__main__':
-    threading.Thread(target=asyncio.run, args=[test_meta_list_and_export()], daemon=True).start()
+    #threading.Thread(target=asyncio.run, args=[test_meta_list_and_export()], daemon=True).start()
     app.run(debug=True)

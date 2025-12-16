@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<style>
+    .calendar {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(100px, 6fr));
+        gap: 4px;
+    }
+
+    .calendar {
+        width: max-content;
+        max-width: 100%;
+        padding: 4px;
+        border: 1px solid hsl(210deg 10% 40%);
+        border-radius: 8px;
+        list-style-type: none;
+    }
+
+    .day {
+        display: grid;
+        place-content: center;
+        border: 2px solid hsl(210deg 8% 50%);
+        border-radius: 4px;
+        color: white;
+        font-weight: 700;
+        /*
+          “aspect-ratio” ensures that each
+          cell will be square. Because we
+          haven't explicitly defined our
+          rows, the grid algorithm will
+          automatically add rows, and
+          they'll match the height of
+          these children!
+        */
+        aspect-ratio: 1 / 1;
+    }
+
+    html {
+        margin: 0;
+        padding: 0;
+        background: hsl(210deg 15% 6%);
+    }
+
+    body {
+        display: flex;
+        justify-content: center;
+        margin: 0;
+        padding: 0;
+    }
+</style>
+
+<head>
+    <meta charset="UTF-8">
+    <title>Title</title>
+</head>
+<body>
+
+<!--
+  Normally, I'd use something like
+  React to generate these cells
+  dynamically, but I'm using plain
+  HTML here to keep things simple.
+-->
+<ol class="calendar" id="list">
+    <li class="day">1</li>
+    <li class="day">2</li>
+    <li class="day">3</li>
+    <li class="day">4</li>
+    <li class="day">5</li>
+    <li class="day">6</li>
+    <li class="day">7</li>
+    <li class="day">8</li>
+    <li class="day">9</li>
+    <li class="day">10</li>
+    <li class="day">11</li>
+    <li class="day">12</li>
+    <li class="day">13</li>
+    <li class="day">14</li>
+    <li class="day">15</li>
+    <li class="day">16</li>
+    <li class="day">17</li>
+    <li class="day">18</li>
+    <li class="day">19</li>
+    <li class="day">20</li>
+    <li class="day" id="infiniteScroll">21</li>
+    <li class="day">22</li>
+    <li class="day">23</li>
+    <li class="day">24</li>
+    <li class="day">25</li>
+    <li class="day">26</li>
+    <li class="day">27</li>
+    <li class="day">28</li>
+    <li class="day">29</li>
+    <li class="day">30</li>
+    <li class="day">31</li>
+</ol>
+<script async>
+
+    const fetch_at_once = 20
+    // if the scroll marking element is in the next 20% of the viewport:
+    // load more elements
+    const when_load_more = "20%"
+
+    let start_number = 0;
+    let observer = null;
+    const apiCallToFetchData = async () => {
+        // TODO: Replace this with api endpoint
+        let response = []
+        for (let i = start_number; i < start_number + fetch_at_once; i++) {
+            response[response.length] = `${i}`
+        }
+        start_number += fetch_at_once
+
+        if (response.ok !== false) {
+            // Unobserve the element
+            const target = document.getElementById('infiniteScroll');
+            if (target) {
+                observer.unobserve(target);
+                // Reset the "fetch More" marker
+                document.getElementById('infiniteScroll').removeAttribute("id");
+            }
+
+            // All that I'm doing here is grabbing the list and then appending to the end of it to display
+            let list = document.getElementById('list');
+            response.forEach((item, index) => {
+                let addId = index === response.length-1 ? 'id="infiniteScroll"' : "";
+                list.innerHTML += `<li class="day"${addId}>${item}</li>`;
+            });
+            // Add observer
+            const newTarget = document.getElementById('infiniteScroll');
+            if (newTarget) {
+                observer.observe(newTarget);
+                console.log(`New target: ${newTarget.innerText}`)
+            }
+        }
+        return true;
+    }
+
+    const handleIntersect = (entries) => {
+        entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+                console.log("Element is visible!");
+
+                apiCallToFetchData().then((success) => {
+                    if (success === true) {
+                        console.log("Request successful. Fetched more elements");
+                        return;
+                    }
+                    console.log("Request failed. Could not fetch more elements")
+                    // TODO: handle failed request
+                });
+            } else {
+                console.log(entry)
+            }
+        });
+    }
+
+    const setupObserver = () => {
+        const options = {
+            root: null, // Observe the viewport
+            rootMargin: "0px",
+            //scrollMargin: "40px", // 40 px before the elements scrolls into view
+            threshold: 0, // Trigger when any part of the element is visible
+        };
+
+        observer = new IntersectionObserver(handleIntersect, options);
+
+        // Observe the element
+        const target = document.getElementById('infiniteScroll');
+        if (target) {
+            observer.observe(target);
+        }
+    };
+    setupObserver()
+</script>
+</body>
+</html>

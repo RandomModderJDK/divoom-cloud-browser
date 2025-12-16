@@ -33,6 +33,8 @@ import io
 import sys
 import contextlib
 import webbrowser
+
+import numpy
 import spotipy
 from spotipy.oauth2 import SpotifyOAuth
 from icalendar import Calendar
@@ -403,6 +405,16 @@ class PixelBeanDecoder(object):
     def decode_stream(fp):
         if not DIVOOM_DECODER_SUPPORT: return None
         try:
+            # if FileType in CategoryRequest is 0: this file is PNG - 1: this file is the propietary divoom format
+            # check if this file is png
+            header_bytes = fp.read(8)
+            if header_bytes == b'\x89PNG\r\n\x1a\n': #[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]:
+                # directly getting PNG is rather rare so this conversion between different image "formats" is ok
+                img = Image.open(fp, formats=["PNG"])
+                np_img = numpy.asarray(img)
+                return PixelBean(1, 200, img.height, img.width, [np_img])
+            fp.seek(0)
+
             file_format_byte = fp.read(1)
             if not file_format_byte: return None
             file_format = unpack('B', file_format_byte)[0]
@@ -1272,7 +1284,7 @@ def fetch_cloud_gallery_list_v1(page=1, per_page=24, start_num=None, end_num=Non
     headers = {'Connection': 'close', 'Content-Type': 'application/json; charset=utf-8', 'User-Agent': 'okhttp/3.12.13',
                'Accept-Encoding': 'gzip'}
     try:
-        logging.info(f"Fetching (old cloud) Page {page} (Start:{start_num}-End:{end_num})...")
+        logging.info(f"Fetching (old cloud) Page {page} (Start:{start_num}-End:{end_num}) category {category}...")
         r = requests.post(url, json=payload, headers=headers, timeout=10)
         data = r.json()
 

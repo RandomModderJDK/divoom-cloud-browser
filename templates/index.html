@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<style>
+    .calendar {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(100px, 6fr));
+        gap: 4px;
+    }
+
+    .calendar {
+        width: max-content;
+        max-width: 100%;
+        padding: 4px;
+        border: 1px solid hsl(210deg 10% 40%);
+        border-radius: 8px;
+        list-style-type: none;
+    }
+
+    .day {
+        display: grid;
+        //place-content: center;
+        border: 2px solid hsl(210deg 8% 50%);
+        border-radius: 4px;
+        color: white;
+        font-weight: 700;
+        word-wrap: anywhere; /* the text should not go over the cell border */
+        image-rendering: pixelated;
+        /*
+          “aspect-ratio” ensures that each
+          cell will be square. Because we
+          haven't explicitly defined our
+          rows, the grid algorithm will
+          automatically add rows, and
+          they'll match the height of
+          these children!
+        */
+        aspect-ratio: 1 / 1;
+    }
+
+    img {
+        width: 100%;
+        z-index: -1;
+    }
+
+
+    .floating-checkbox {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        color: white;
+        background: hsl(210deg 15% 6%);
+        padding: 10px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+        border: 1px solid hsl(210deg 10% 40%);
+        border-radius: 4px;
+        z-index: 1000;
+    }
+
+    html {
+        margin: 0;
+        padding: 0;
+        background: hsl(210deg 15% 6%);
+    }
+
+    body {
+        display: flex;
+        justify-content: center;
+        margin: 0;
+        padding: 0;
+    }
+</style>
+
+<head>
+    <meta charset="UTF-8">
+    <title>Title</title>
+</head>
+<body>
+<div class="floating-checkbox">
+    <label>
+        <input type="checkbox" id="saveToHA"> Save to HA
+    </label>
+</div>
+<script>
+    let saveToHACheckbox = document.getElementById('saveToHA');
+    let shouldSaveToHA = saveToHACheckbox.checked;
+    saveToHACheckbox.onchange = (ev) => shouldSaveToHA = ev.target.checked;
+
+    const saveMedia = async (file_id) => {
+        console.log(file_id + " should be saved to " + (shouldSaveToHA ? "HA" : "browser"))
+        if (!shouldSaveToHA) return; // TODO: maybe add download option and not just quit
+        const response = await fetch('/export_to_ha/' + file_id, {
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
+        let json_response = await response.json()
+        if (json_response.success) {
+            // TODO: give better feedback than an alert
+            alert("Successfully saved media to: \n"+json_response.file_name)
+        } else {
+            alert("Could not save media. Response:\n"+json_response)
+        }
+
+    };
+</script>
+<!--
+  Normally, I'd use something like
+  React to generate these cells
+  dynamically, but I'm using plain
+  HTML here to keep things simple.
+-->
+<ol class="calendar" id="list">
+</ol>
+<script async>
+
+    const fetch_at_once = 20*3
+    // if the scroll marking element is in the next 20% of the viewport:
+    // load more elements
+    const when_load_more = "20%"
+
+    let start_number = 0;
+    let observer = null;
+    const apiCallToFetchData = async (num_elements) => {
+        // Define end number and fetch the file metadata in a category
+        const end_number = start_number + num_elements
+        const response = await fetch('/metadata_list?' + new URLSearchParams({
+                pixel_size: 11,
+                start_no: start_number,
+                end_no: end_number,
+            }).toString(), {
+            method: 'GET',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
+
+        if (response.ok !== false) {
+            const response_json = await response.json(); // could generate exception
+            if (response_json.success !== true)
+                throw new DOMException("Could not fetch the elements from host")
+            let media_list = response_json.data;
+            // All that I'm doing here is grabbing the list and then appending to the end of it to display
+            let list = document.getElementById('list');
+            list.innerHTML += media_list.map((media, index) => {
+                console.log(media)
+                let file_id = media.FileId;
+                let file_name = media.FileName;
+                let likes = media.LikeCnt; // TODO: maybe also display likes?
+
+                let img = `<img decoding="async" src="/export/${file_id}" alt="${file_name}" />`
+                let addId = index === media_list.length - 1 ? 'id="infiniteScroll"' : "";
+                return `<li onclick="saveMedia('${file_id}')" class="day"${addId}>${file_name}${img}</li>`;
+            }).join("\n");
+            start_number += media_list.length
+
+            // Unobserve the element
+            const target = document.getElementById('infiniteScroll');
+            if (target) {
+                observer.unobserve(target);
+                // Reset the "fetch More" marker
+                document.getElementById('infiniteScroll').removeAttribute("id");
+            }
+
+            // Add observer
+            const newTarget = document.getElementById('infiniteScroll');
+            if (newTarget) {
+                observer.observe(newTarget);
+                console.log(`New target: ${newTarget.innerText}`)
+            }
+        }
+        return true;
+    }
+
+    const handleIntersect = (entries) => {
+        entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+                console.log("Element is visible!");
+
+                apiCallToFetchData(fetch_at_once).then((success) => {
+                    if (success === true) {
+                        console.log("Request successful. Fetched more elements");
+                        return;
+                    }
+                    console.log("Request failed. Could not fetch more elements")
+                    // TODO: handle failed request
+                });
+            }
+        });
+    }
+
+    const setupObserver = () => {
+        const options = {
+            root: null, // Observe the viewport
+            rootMargin: "20%",
+            //scrollMargin: "40px", // 40 px before the elements scrolls into view
+            threshold: 0, // Trigger when any part of the element is visible
+        };
+
+        observer = new IntersectionObserver(handleIntersect, options);
+
+        // Observe the element
+        const target = document.getElementById('infiniteScroll');
+        if (target) {
+            observer.observe(target);
+        }
+    };
+    setupObserver()
+    // Load the first few elements
+    apiCallToFetchData(150).then((success) => {
+        if (success === true) {
+            console.log("Request successful. Fetched more elements");
+            return;
+        }
+        console.log("Request failed. Could not fetch more elements")
+        // TODO: handle failed request
+    });
+</script>
+</body>
+</html>
