@@ -28,11 +28,11 @@ import threading
 import json
 import tempfile
 import os
-import customtkinter
 import io
 import sys
 GUI_AND_PIXOO_SUPPORT = True
 try:
+    import customtkinter
     import contextlib
     import webbrowser
 except ImportError:
@@ -1304,7 +1304,7 @@ def fetch_cloud_gallery_list_v1(page=1, per_page=24, start_num=None, end_num=Non
     for _ in range(0,3):
         try:
             logging.info(f"Fetching (old cloud) Page {page} (Start:{start_num}-End:{end_num}) category {category}...")
-            r = requests.post(url, json=payload, headers=headers, timeout=10)
+            r = requests.post(url, json=payload, headers=headers, timeout=100)
             data = r.json()
 
             if data.get("ReturnCode") == 0:
