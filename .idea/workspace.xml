@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="ChangeListManager">
-    <list default="true" id="5a0c0257-c4bd-40ca-bb2d-bd8865945b81" name="Changes" comment="enabled manual start end end number arguments to fetch_gloud_gallery&#10;Added flask backend server that can utilize fetch_gloud_Gallery_list_v1 and can export pixelbean obtained with fetched fileId to png and gif&#10;Added test for backend server">
-      <change afterPath="$PROJECT_DIR$/templates/calendar_without_infinite_scroll.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/templates/index.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/templates/number_elements_without_api_endpoint.html" afterDir="false" />
+    <list default="true" id="5a0c0257-c4bd-40ca-bb2d-bd8865945b81" name="Changes" comment="Fixed parameters for metadata_list (GETs cannot have a body therefore is flask_restful useless)&#10;Added case that FileType is 0 and not 1 - the PNG is directly downloadable on the divoom website - to decoding procedure&#10;Added different html templates and the corresponding endpoint for the index.html file">
+      <change afterPath="$PROJECT_DIR$/__init__.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/manifest.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/OldDivoomCloud.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/OldDivoomCloud.iml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/CloudAnimationBeanDecoder.py" beforeDir="false" afterPath="$PROJECT_DIR$/CloudAnimationBeanDecoder.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend_server.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend_server.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -37,9 +35,6 @@
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
     <option name="SET_USER_NAME_GLOBALLY" value="false" />
   </component>
-  <component name="HttpClientEndpointsTabState">
-    <option name="cachedRequestData" value="&lt;CachedHttpClientTabRequests /&gt;" />
-  </component>
   <component name="HttpClientOnboardingState">{
   &quot;isOnboardingCommentShown&quot;: true
 }</component>
@@ -51,29 +46,29 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "DefaultHtmlFileTemplate": "HTML File",
-    "Flask server.OldDivoomCloud.executor": "Run",
-    "HTTP Request.generated-requests | #1.executor": "Run",
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "Python.CloudAnimationBeanDecoder.executor": "Run",
-    "Python.backend_server.executor": "Run",
-    "Python.main.executor": "Run",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
-    "SHARE_PROJECT_CONFIGURATION_FILES": "true",
-    "git-widget-placeholder": "master",
-    "last_opened_file_path": "/home/user/PycharmProjects/OldDivoomCloud/templates",
-    "node.js.detected.package.eslint": "true",
-    "node.js.selected.package.eslint": "(autodetect)",
-    "nodejs_package_manager_path": "npm",
-    "settings.editor.selected.configurable": "preferences.sourceCode",
-    "vue.rearranger.settings.migration": "true"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;DefaultHtmlFileTemplate&quot;: &quot;HTML File&quot;,
+    &quot;Flask server.OldDivoomCloud.executor&quot;: &quot;Run&quot;,
+    &quot;HTTP Request.generated-requests | #1.executor&quot;: &quot;Run&quot;,
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;Python.CloudAnimationBeanDecoder.executor&quot;: &quot;Run&quot;,
+    &quot;Python.backend_server.executor&quot;: &quot;Run&quot;,
+    &quot;Python.main.executor&quot;: &quot;Run&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;SHARE_PROJECT_CONFIGURATION_FILES&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;master&quot;,
+    &quot;last_opened_file_path&quot;: &quot;/home/user/PycharmProjects/OldDivoomCloud/templates&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;preferences.sourceCode&quot;,
+    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
   }
-}]]></component>
+}</component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="$PROJECT_DIR$/templates" />
@@ -300,7 +295,7 @@
       <option name="INTERPRETER_OPTIONS" value="" />
       <option name="PARENT_ENVS" value="true" />
       <option name="SDK_HOME" value="" />
-      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+      <option name="WORKING_DIRECTORY" value="" />
       <option name="IS_MODULE_SDK" value="false" />
       <option name="ADD_CONTENT_ROOTS" value="true" />
       <option name="ADD_SOURCE_ROOTS" value="true" />
@@ -364,7 +359,9 @@
       <workItem from="1765751862646" duration="9857000" />
       <workItem from="1765801445735" duration="25021000" />
       <workItem from="1765841266453" duration="1770000" />
-      <workItem from="1765879746125" duration="23948000" />
+      <workItem from="1765879746125" duration="24249000" />
+      <workItem from="1765929206450" duration="267000" />
+      <workItem from="1765929487455" duration="1433000" />
     </task>
     <task id="LOCAL-00001" summary="initial commit">
       <option name="closed" value="true" />
@@ -406,7 +403,15 @@
       <option name="project" value="LOCAL" />
       <updated>1765841449558</updated>
     </task>
-    <option name="localTasksCounter" value="6" />
+    <task id="LOCAL-00006" summary="Fixed parameters for metadata_list (GETs cannot have a body therefore is flask_restful useless)&#10;Added case that FileType is 0 and not 1 - the PNG is directly downloadable on the divoom website - to decoding procedure&#10;Added different html templates and the corresponding endpoint for the index.html file">
+      <option name="closed" value="true" />
+      <created>1765928114246</created>
+      <option name="number" value="00006" />
+      <option name="presentableId" value="LOCAL-00006" />
+      <option name="project" value="LOCAL" />
+      <updated>1765928114246</updated>
+    </task>
+    <option name="localTasksCounter" value="7" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -417,7 +422,8 @@
     <MESSAGE value="add file list request for old cloud&#10;add file format decoder for type 1&#10;add checkbox for old cloud&#10;add test class" />
     <MESSAGE value="Added support for animations for pixel size 11 and 16 on the old cloud&#10;Added support for static images for 16px images" />
     <MESSAGE value="enabled manual start end end number arguments to fetch_gloud_gallery&#10;Added flask backend server that can utilize fetch_gloud_Gallery_list_v1 and can export pixelbean obtained with fetched fileId to png and gif&#10;Added test for backend server" />
-    <option name="LAST_COMMIT_MESSAGE" value="enabled manual start end end number arguments to fetch_gloud_gallery&#10;Added flask backend server that can utilize fetch_gloud_Gallery_list_v1 and can export pixelbean obtained with fetched fileId to png and gif&#10;Added test for backend server" />
+    <MESSAGE value="Fixed parameters for metadata_list (GETs cannot have a body therefore is flask_restful useless)&#10;Added case that FileType is 0 and not 1 - the PNG is directly downloadable on the divoom website - to decoding procedure&#10;Added different html templates and the corresponding endpoint for the index.html file" />
+    <option name="LAST_COMMIT_MESSAGE" value="Fixed parameters for metadata_list (GETs cannot have a body therefore is flask_restful useless)&#10;Added case that FileType is 0 and not 1 - the PNG is directly downloadable on the divoom website - to decoding procedure&#10;Added different html templates and the corresponding endpoint for the index.html file" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
