@@ -168,7 +168,7 @@ DIV_FILE_URL = "https://f.divoom-gz.com"
 DIV_GET_COMMENTS_ENDPOINT = "https://app.divoom-gz.com/Comment/GetCommentListV3"
 GALLERY_THUMBNAILS = {}
 
-# this configuration needs requests[socks]
+# this configuration needs pip install 'requests[socks]'
 REQUEST_PROXIES = {
     'http': 'socks5h://server_scraper:divoom_cloud@127.0.0.1:9050',
     'https': 'socks5h://server_scraper:divoom_cloud@127.0.0.1:9050'
