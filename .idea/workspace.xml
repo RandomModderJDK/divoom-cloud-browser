@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="ChangeListManager">
-    <list default="true" id="5a0c0257-c4bd-40ca-bb2d-bd8865945b81" name="Changes" comment="Moved to custom_compontnets folder">
+    <list default="true" id="5a0c0257-c4bd-40ca-bb2d-bd8865945b81" name="Changes" comment="Fixed infinite scroll element not being observed&#10;Fixed thread in __init__.py&#10;added version attribute&#10;added dot for relative imports because a &quot;init&quot; py is required">
+      <change beforePath="$PROJECT_DIR$/.idea/OldDivoomCloud.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/OldDivoomCloud.iml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/CloudAnimationBeanDecoder.py" beforeDir="false" afterPath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/CloudAnimationBeanDecoder.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/__init__.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/backend_server.py" beforeDir="false" afterPath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/backend_server.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/manifest.json" beforeDir="false" afterPath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/manifest.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/templates/index.html" beforeDir="false" afterPath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/templates/index.html" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -66,7 +66,7 @@
     "RunOnceActivity.typescript.service.memoryLimit.init": "true",
     "SHARE_PROJECT_CONFIGURATION_FILES": "true",
     "git-widget-placeholder": "master",
-    "last_opened_file_path": "/home/user/PycharmProjects/OldDivoomCloud/templates",
+    "last_opened_file_path": "/home/user/QubesIncoming/lan-access/divoom_cloud_browser",
     "node.js.detected.package.eslint": "true",
     "node.js.selected.package.eslint": "(autodetect)",
     "nodejs_package_manager_path": "npm",
@@ -330,6 +330,7 @@
     <list>
       <item itemvalue="Flask server.OldDivoomCloud" />
       <item itemvalue="HTTP Request.generated-requests | #1" />
+      <item itemvalue="Python.test" />
       <item itemvalue="Python.__init__" />
       <item itemvalue="Python.backend_server" />
       <item itemvalue="Python.CloudAnimationBeanDecoder" />
@@ -367,7 +368,9 @@
       <workItem from="1765841266453" duration="1770000" />
       <workItem from="1765879746125" duration="24249000" />
       <workItem from="1765929206450" duration="267000" />
-      <workItem from="1765929487455" duration="8671000" />
+      <workItem from="1765929487455" duration="9057000" />
+      <workItem from="1765958940775" duration="409000" />
+      <workItem from="1765989002062" duration="7189000" />
     </task>
     <task id="LOCAL-00001" summary="initial commit">
       <option name="closed" value="true" />
@@ -441,7 +444,15 @@
       <option name="project" value="LOCAL" />
       <updated>1765932320042</updated>
     </task>
-    <option name="localTasksCounter" value="10" />
+    <task id="LOCAL-00010" summary="Fixed infinite scroll element not being observed&#10;Fixed thread in __init__.py&#10;added version attribute&#10;added dot for relative imports because a &quot;init&quot; py is required">
+      <option name="closed" value="true" />
+      <created>1765939119709</created>
+      <option name="number" value="00010" />
+      <option name="presentableId" value="LOCAL-00010" />
+      <option name="project" value="LOCAL" />
+      <updated>1765939119709</updated>
+    </task>
+    <option name="localTasksCounter" value="11" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -456,22 +467,12 @@
     <MESSAGE value="Added home assistant basic custom component" />
     <MESSAGE value="Added production server (waitress)" />
     <MESSAGE value="Moved to custom_compontnets folder" />
-    <option name="LAST_COMMIT_MESSAGE" value="Moved to custom_compontnets folder" />
-  </component>
-  <component name="XDebuggerManager">
-    <breakpoint-manager>
-      <breakpoints>
-        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
-          <url>file://$PROJECT_DIR$/custom_components/divoom_cloud_browser/CloudAnimationBeanDecoder.py</url>
-          <line>223</line>
-          <option name="timeStamp" value="3" />
-        </line-breakpoint>
-      </breakpoints>
-    </breakpoint-manager>
+    <MESSAGE value="Fixed infinite scroll element not being observed&#10;Fixed thread in __init__.py&#10;added version attribute&#10;added dot for relative imports because a &quot;init&quot; py is required" />
+    <option name="LAST_COMMIT_MESSAGE" value="Fixed infinite scroll element not being observed&#10;Fixed thread in __init__.py&#10;added version attribute&#10;added dot for relative imports because a &quot;init&quot; py is required" />
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/OldDivoomCloud$backend_server.coverage" NAME="backend_server Coverage Results" MODIFIED="1765841221176" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/" />
-    <SUITE FILE_PATH="coverage/OldDivoomCloud$OldDivoomCloud.coverage" NAME="OldDivoomCloud Coverage Results" MODIFIED="1765938700963" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
+    <SUITE FILE_PATH="coverage/OldDivoomCloud$OldDivoomCloud.coverage" NAME="OldDivoomCloud Coverage Results" MODIFIED="1765997677664" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
     <SUITE FILE_PATH="coverage/OldDivoomCloud$main.coverage" NAME="main Coverage Results" MODIFIED="1765748038497" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
     <SUITE FILE_PATH="coverage/OldDivoomCloud$CloudAnimationBeanDecoder.coverage" NAME="CloudAnimationBeanDecoder Coverage Results" MODIFIED="1765813407589" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
     <SUITE FILE_PATH="coverage/OldDivoomCloud$__init__.coverage" NAME="__init__ Coverage Results" MODIFIED="1765938072641" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />

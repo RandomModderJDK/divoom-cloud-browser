@@ -9,6 +9,8 @@ import requests_async
 
 from .CloudAnimationBeanDecoder import divoom_cloud_login, DIV_FILE_URL, PixelBeanDecoder, fetch_cloud_gallery_list_v1
 import json
+import grp
+import pwd
 import os
 import logging
 
@@ -97,6 +99,9 @@ async def cdn(file_id):
 
     return result
 
+UID = pwd.getpwnam("user").pw_uid
+GID = grp.getgrnam("user").gr_gid
+
 # same as "export" endpoint but save the images in the EXPORT_TO_HA_FOLDER on the backend
 @app.route('/export_to_ha/<path:file_id>')
 async def save_on_server(file_id):
@@ -118,7 +123,7 @@ async def download_and_export_as_png_or_gif_send_file_response(file_id, file_nam
         #    self.after(0, lambda: btn_widget.configure(image=thumb_img, text=""))
         #    return
 
-        if app.debug:
+        if app.debug and server_save_dir is None:
             server_save_dir = "pixelart_server_export"
 
         url = f"{DIV_FILE_URL}/{file_id}"
@@ -141,13 +146,17 @@ async def download_and_export_as_png_or_gif_send_file_response(file_id, file_nam
                         frames.append(pixel_bean.get_frame_image(i).convert("RGB"))
 
                     duration_ms = max(30, pixel_bean.speed)  # Divoom speed is in ms
+                    frames[0].save(img_io, "GIF", save_all=True, append_images=frames[1:], duration=duration_ms, loop=0)
                     if app.debug or server_save_dir is not None:
                         if not os.path.exists(server_save_dir): os.makedirs(server_save_dir)
                         safe_name = safe_name + ".gif"
-                        frames[0].save(server_save_dir+"/"+safe_name, "GIF", save_all=True, append_images=frames[1:], duration=duration_ms, loop=0)
+                        with open(server_save_dir + "/" + safe_name, "wb") as f:
+                            f.write(img_io.read())
+                        global GID, UID
+                        os.chown(server_save_dir + "/" + safe_name, UID, GID)
+                        logging.info("[Thumb] Saved gif to "+server_save_dir+"/"+safe_name)
 
                     if app.debug or server_save_dir is None:
-                        frames[0].save(img_io, "GIF", save_all=True, append_images=frames[1:], duration=duration_ms, loop=0)
                         img_io.seek(0)
                         return send_file(img_io, mimetype='image/gif', download_name=safe_name + ".gif", max_age=31536000)
                 else:

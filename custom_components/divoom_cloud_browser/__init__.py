@@ -22,13 +22,30 @@ CONFIG_SCHEMA = vol.Schema(
 
 from .backend_server import app, test_meta_list_and_export
 from waitress import serve
-THREAD = threading.Thread(target=serve, args=[app], kwargs={"host":'0.0.0.0', "port":5000}, daemon=True)
+THREAD = threading.Thread(target=serve, args=[app], kwargs={"host":'0.0.0.0', "port":5000, "threads": 8}, daemon=True)
 
 def setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up Divoom from a config."""
 
     hass.data.setdefault(DOMAIN, {})
     THREAD.start()
+
+    # Return boolean to indicate that initialization was successful.
+    return True
+def setup_entry(hass: HomeAssistant, config: ConfigEntry) -> bool:
+    """Set up config entry"""
+
+    hass.data.setdefault(DOMAIN, {})
+    THREAD.start()
+
+    # Return boolean to indicate that initialization was successful.
+    return True
+
+def unload_entry(hass: HomeAssistant, config: ConfigEntry) -> bool:
+    """Set up config entry"""
+
+    hass.data.setdefault(DOMAIN, {})
+    THREAD.start() # TODO: create a real stop method
 
     # Return boolean to indicate that initialization was successful.
     return True
