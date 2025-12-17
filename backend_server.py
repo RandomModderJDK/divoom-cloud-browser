@@ -1,7 +1,4 @@
 import io
-import threading
-import time
-import traceback
 import urllib.parse
 from io import BytesIO
 from time import sleep
