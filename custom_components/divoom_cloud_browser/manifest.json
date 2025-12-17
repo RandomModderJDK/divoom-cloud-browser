@@ -1,5 +1,6 @@
 {
   "domain": "divoom_cloud_browser",
   "name": "Divoom Cloud Browser",
+  "version": "0.1",
   "requirements": ["waitress>=3.0.2","pillow>=7.2.0", "httpx>=0.27.0", "requests_async>=0.2.4", "flask>=3.1.2", "flask-caching>=2.3.1", "numpy>=2.2.26"]
 }

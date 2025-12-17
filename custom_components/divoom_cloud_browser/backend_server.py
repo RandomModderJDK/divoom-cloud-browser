@@ -7,7 +7,7 @@ import httpx
 import requests
 import requests_async
 
-import CloudAnimationBeanDecoder
+from .CloudAnimationBeanDecoder import divoom_cloud_login, DIV_FILE_URL, PixelBeanDecoder, fetch_cloud_gallery_list_v1
 import json
 import os
 import logging
@@ -62,9 +62,9 @@ app_config = load_config()
 def login() -> bool:
     global DIV_USER_ID, DIV_TOKEN, DIV_LOGIN_EMAIL, DIV_LOGIN_PASSWORD
     save_config(app_config)
-    login_result = CloudAnimationBeanDecoder.divoom_cloud_login(DIV_LOGIN_EMAIL, DIV_LOGIN_PASSWORD)
+    login_result = divoom_cloud_login(DIV_LOGIN_EMAIL, DIV_LOGIN_PASSWORD)
     if login_result:
-        user_id, token = CloudAnimationBeanDecoder.divoom_cloud_login(DIV_LOGIN_EMAIL, DIV_LOGIN_PASSWORD)
+        user_id, token = divoom_cloud_login(DIV_LOGIN_EMAIL, DIV_LOGIN_PASSWORD)
         DIV_USER_ID = user_id
         DIV_TOKEN = token
         save_config(app_config)
@@ -77,13 +77,14 @@ EXPORT_TO_HA_FOLDER="pixelart"
 
 # 100,000 elements should be equivalent to 0.5GB -> this should hold 0.25GB for 50,000
 cache = Cache(config={'CACHE_TYPE': 'SimpleCache', "CACHE_THRESHOLD": 50000, "CACHE_DEFAULT_TIMEOUT": 300})
-app = Flask(__name__)
+script_dir = os.path.dirname(os.path.abspath(__file__))
+app = Flask(__name__, template_folder=script_dir+"/templates")
 cache.init_app(app)
 
 
 @app.route('/')
 def hello_world():
-    return render_template("templates/index.html")
+    return render_template("index.html")
 
 # return gif or png to the client
 @app.route('/export/<path:file_id>')
@@ -120,11 +121,11 @@ async def download_and_export_as_png_or_gif_send_file_response(file_id, file_nam
         if app.debug:
             server_save_dir = "pixelart_server_export"
 
-        url = f"{CloudAnimationBeanDecoder.DIV_FILE_URL}/{file_id}"
+        url = f"{DIV_FILE_URL}/{file_id}"
         resp = await requests_async.get(url, timeout=100)
 
         if resp.status_code == 200:
-            pixel_bean = CloudAnimationBeanDecoder.PixelBeanDecoder.decode_stream(io.BytesIO(resp.content))
+            pixel_bean = PixelBeanDecoder.decode_stream(io.BytesIO(resp.content))
 
             if pixel_bean:
                 # Sanitize filename
@@ -182,7 +183,7 @@ def list_category():
     response = jsonify({'success': False})
     if pixel_size == 11:
         logging.debug("Pixel size is 11")
-        art_list, _total_pages = CloudAnimationBeanDecoder.fetch_cloud_gallery_list_v1(start_num=start_no, end_num=end_no, category=category)
+        art_list, _total_pages = fetch_cloud_gallery_list_v1(start_num=start_no, end_num=end_no, category=category)
         response = jsonify({'success': True, 'data': art_list})
     return response
 
@@ -204,7 +205,7 @@ async def test_meta_list_and_export():
     assert data['success']
     remote_art_list = data['data']
 
-    local_art_list, total_pages = CloudAnimationBeanDecoder.fetch_cloud_gallery_list_v1(start_num=6 * 24, end_num=7 * 24)
+    local_art_list, total_pages = fetch_cloud_gallery_list_v1(start_num=6 * 24, end_num=7 * 24)
     for i, remote_artwork_metadata in enumerate(remote_art_list):
         assert remote_artwork_metadata == local_art_list[i]
 

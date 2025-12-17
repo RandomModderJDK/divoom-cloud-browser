@@ -138,6 +138,14 @@
             const response_json = await response.json(); // could generate exception
             if (response_json.success !== true)
                 throw new DOMException("Could not fetch the elements from host")
+            // Unobserve the element
+            const target = document.getElementById('infiniteScroll');
+            if (target) {
+                observer.unobserve(target);
+                // Reset the "fetch More" marker
+                document.getElementById('infiniteScroll').removeAttribute("id");
+            }
+
             let media_list = response_json.data;
             // All that I'm doing here is grabbing the list and then appending to the end of it to display
             let list = document.getElementById('list');
@@ -152,14 +160,6 @@
                 return `<li onclick="saveMedia('${file_id}')" class="day"${addId}>${file_name}${img}</li>`;
             }).join("\n");
             start_number += media_list.length
-
-            // Unobserve the element
-            const target = document.getElementById('infiniteScroll');
-            if (target) {
-                observer.unobserve(target);
-                // Reset the "fetch More" marker
-                document.getElementById('infiniteScroll').removeAttribute("id");
-            }
 
             // Add observer
             const newTarget = document.getElementById('infiniteScroll');

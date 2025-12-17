@@ -20,9 +20,9 @@ CONFIG_SCHEMA = vol.Schema(
     extra=vol.ALLOW_EXTRA,
 )
 
-from backend_server import app, test_meta_list_and_export
+from .backend_server import app, test_meta_list_and_export
 from waitress import serve
-THREAD = threading.Thread(target=serve(app, host='0.0.0.0', port=5000), args={"use_reloader":False, "debug":True}, daemon=True)
+THREAD = threading.Thread(target=serve, args=[app], kwargs={"host":'0.0.0.0', "port":5000}, daemon=True)
 
 def setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up Divoom from a config."""
