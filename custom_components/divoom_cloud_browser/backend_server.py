@@ -136,7 +136,7 @@ async def download_and_export_as_png_or_gif_send_file_response(file_id, file_nam
                 # Sanitize filename
                 safe_name = "".join(c for c in file_name if c.isalnum() or c in (" ", "_", "-")).rstrip()
                 if not safe_name or safe_name == "":
-                    safe_name = urllib.parse.quote_plus(file_id)
+                    safe_name = urllib.parse.quote_plus(file_id).replace("%", "_") # replace the percent symbol because home assistant cannot show images with percent in it
 
                 img_io = BytesIO()
                 if pixel_bean.total_frames > 1:
