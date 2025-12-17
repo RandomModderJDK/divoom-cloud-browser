@@ -302,7 +302,7 @@ class OldAnimDecoder(BaseDecoder):
             pixels = 16
 
         total_frames = len(frames_data) // bytes_per_frame
-        frames_data = [content[i*bytes_per_frame : (i+1)*bytes_per_frame] for i in range(total_frames)]
+        frames_data = [frames_data[i*bytes_per_frame : (i+1)*bytes_per_frame] for i in range(total_frames)]
         return PixelBean(total_frames, speed, pixels, pixels, self._compact(frames_data, total_frames, height=pixels, width=pixels))
 
 
@@ -3671,7 +3671,7 @@ if GUI_AND_PIXOO_SUPPORT:
             """Initiates the loading of a specific gallery page in a background thread."""
             global DIV_TOKEN, DIV_USER_ID
 
-            if not DIV_TOKEN or DIV_USER_ID == 0:
+            if not self.gallery_enable_cloud_v1_var.get() and (not DIV_TOKEN or DIV_USER_ID == 0):
                 self.gallery_status_label.configure(text="Status: Please log in to Divoom Cloud first.", text_color="red")
                 return
 
