@@ -83,7 +83,7 @@ cache.init_app(app)
 
 @app.route('/')
 def hello_world():
-    return render_template("index.html")
+    return render_template("templates/index.html")
 
 # return gif or png to the client
 @app.route('/export/<path:file_id>')
@@ -204,7 +204,7 @@ async def test_meta_list_and_export():
     assert data['success']
     remote_art_list = data['data']
 
-    local_art_list, total_pages = CloudAnimationBeanDecoder.fetch_cloud_gallery_list_v1(start_num=6*24, end_num=7*24)
+    local_art_list, total_pages = CloudAnimationBeanDecoder.fetch_cloud_gallery_list_v1(start_num=6 * 24, end_num=7 * 24)
     for i, remote_artwork_metadata in enumerate(remote_art_list):
         assert remote_artwork_metadata == local_art_list[i]
 
