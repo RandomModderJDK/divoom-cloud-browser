@@ -166,7 +166,13 @@ DIV_BASE_URL = "https://app.divoom-gz.com"
 DIV_BASE_OLD_URL = "https://appin.divoom-gz.com"
 DIV_FILE_URL = "https://f.divoom-gz.com"
 DIV_GET_COMMENTS_ENDPOINT = "https://app.divoom-gz.com/Comment/GetCommentListV3"
-GALLERY_THUMBNAILS = {} 
+GALLERY_THUMBNAILS = {}
+
+# this configuration needs requests[socks]
+REQUEST_PROXIES = {
+    'http': 'socks5h://server_scraper:divoom_cloud@127.0.0.1:9050',
+    'https': 'socks5h://server_scraper:divoom_cloud@127.0.0.1:9050'
+}
 
 # --- Divoom Cloud Auth Variables ---
 DIV_USER_ID = 0
@@ -1029,7 +1035,7 @@ if GUI_AND_PIXOO_SUPPORT:
 
                 for url in calendar_urls:
                     try:
-                        response = requests.get(url, timeout=15)
+                        response = requests.get(url, proxies=REQUEST_PROXIES, timeout=100)
                         response.raise_for_status()
                         cal = Calendar.from_ical(response.content)
 
@@ -1241,7 +1247,7 @@ def divoom_cloud_login(email: str, password: str):
 
     try:
         logging.info(f"Attempting Divoom login for {email}")
-        r = requests.post(login_url, json=payload, headers=headers, timeout=10)
+        r = requests.post(login_url, json=payload, headers=headers, timeout=50, proxies=REQUEST_PROXIES)
         r.raise_for_status()
         data = r.json()
 
@@ -1304,7 +1310,7 @@ def fetch_cloud_gallery_list_v1(page=1, per_page=24, start_num=None, end_num=Non
     for _ in range(0,3):
         try:
             logging.info(f"Fetching (old cloud) Page {page} (Start:{start_num}-End:{end_num}) category {category}...")
-            r = requests.post(url, json=payload, headers=headers, timeout=100)
+            r = requests.post(url, json=payload, headers=headers, timeout=100, proxies=REQUEST_PROXIES)
             data = r.json()
 
             if data.get("ReturnCode") == 0:
@@ -1348,7 +1354,7 @@ def fetch_cloud_gallery_list_v2(page=1, per_page=24, start_num=None, end_num=Non
     headers = {'User-Agent': 'Aurabox/3.1.10 (iPad; iOS 14.8; Scale/2.00)'}
     try:
         logging.info(f"Fetching Page {page} (Start:{start_num}-End:{end_num})...")
-        r = requests.post(url, json=payload, headers=headers, timeout=10)
+        r = requests.post(url, json=payload, headers=headers, timeout=100, proxies=REQUEST_PROXIES)
         data = r.json()
 
         if data.get("ReturnCode") == 0:
@@ -1372,7 +1378,7 @@ def fetch_cloud_gallery_list_v2(page=1, per_page=24, start_num=None, end_num=Non
 def download_and_decode_pixel_bean(file_id):
     url = f"{DIV_FILE_URL}/{file_id}"
     try:
-        resp = requests.get(url, timeout=15, stream=True)
+        resp = requests.get(url, timeout=100, stream=True, proxies=REQUEST_PROXIES)
         if resp.status_code == 200:
             fp = io.BytesIO(resp.content)
             # Attempt to decode using the integrated decoder
@@ -1468,7 +1474,7 @@ if GUI_AND_PIXOO_SUPPORT:
 
             try:
                 r = requests.post(DIV_GET_COMMENTS_ENDPOINT, json=payload, headers={'User-Agent': 'Aurabox/3.1.10'},
-                                  timeout=10)
+                                  timeout=20, proxies=REQUEST_PROXIES)
                 data = r.json()
 
                 if data.get("ReturnCode") == 0:
@@ -1520,7 +1526,7 @@ if GUI_AND_PIXOO_SUPPORT:
             }
 
             try:
-                r = requests.post(LIKES_ENDPOINT, json=payload, headers={'User-Agent': 'Aurabox/3.1.10'}, timeout=10)
+                r = requests.post(LIKES_ENDPOINT, json=payload, headers={'User-Agent': 'Aurabox/3.1.10'}, timeout=20, proxies=REQUEST_PROXIES)
                 data = r.json()
 
                 if data.get("ReturnCode") == 0:
@@ -1633,7 +1639,7 @@ if GUI_AND_PIXOO_SUPPORT:
             full_url = f"{base_url}{encoded_prompt}"
             logging.info(f"Requesting AI image from URL: {full_url}")
 
-            response = requests.get(full_url, timeout=90)
+            response = requests.get(full_url, timeout=90, proxies=REQUEST_PROXIES)
 
             if response.status_code == 200:
                 image_data = response.content
@@ -1707,7 +1713,7 @@ if GUI_AND_PIXOO_SUPPORT:
             track_clean = requests.utils.quote(track)
 
             url = f"https://lrclib.net/api/get?artist_name={artist_clean}&track_name={track_clean}"
-            response = requests.get(url, timeout=10)
+            response = requests.get(url, timeout=100, proxies=REQUEST_PROXIES)
 
             if response.status_code != 200:
                 logging.warning(f"lrclib.net API returned status {response.status_code}")
@@ -1788,7 +1794,7 @@ if GUI_AND_PIXOO_SUPPORT:
 
                 # Album Art Background
                 art_url = item['album']['images'][0]['url']
-                art_response = requests.get(art_url)
+                art_response = requests.get(art_url, proxies=REQUEST_PROXIES)
                 art_image = Image.open(io.BytesIO(art_response.content)).convert("RGB")
                 art_processed = art_image.resize((64, 64), Image.Resampling.LANCZOS)
                 img.paste(art_processed, (0, 0))
@@ -3824,7 +3830,7 @@ if GUI_AND_PIXOO_SUPPORT:
                     return
 
                 url = f"{DIV_FILE_URL}/{file_id}"
-                resp = requests.get(url, timeout=10)
+                resp = requests.get(url, timeout=100, proxies=REQUEST_PROXIES)
 
                 if resp.status_code == 200:
                     pixel_bean = PixelBeanDecoder.decode_stream(io.BytesIO(resp.content))

@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="ChangeListManager">
-    <list default="true" id="5a0c0257-c4bd-40ca-bb2d-bd8865945b81" name="Changes" comment="escape percent symbol in file name so it can be handled by home assistant">
+    <list default="true" id="5a0c0257-c4bd-40ca-bb2d-bd8865945b81" name="Changes" comment="Made customtkinter also optional for function with server only&#10;Remove the change permission feature&#10;Increased timeout of server">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/CloudAnimationBeanDecoder.py" beforeDir="false" afterPath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/CloudAnimationBeanDecoder.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/backend_server.py" beforeDir="false" afterPath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/backend_server.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -369,7 +368,7 @@
       <workItem from="1765929487455" duration="9057000" />
       <workItem from="1765958940775" duration="409000" />
       <workItem from="1765989002062" duration="7189000" />
-      <workItem from="1766005386571" duration="8469000" />
+      <workItem from="1766005386571" duration="9400000" />
     </task>
     <task id="LOCAL-00001" summary="initial commit">
       <option name="closed" value="true" />
@@ -475,7 +474,15 @@
       <option name="project" value="LOCAL" />
       <updated>1766012761849</updated>
     </task>
-    <option name="localTasksCounter" value="14" />
+    <task id="LOCAL-00014" summary="Made customtkinter also optional for function with server only&#10;Remove the change permission feature&#10;Increased timeout of server">
+      <option name="closed" value="true" />
+      <created>1766014435379</created>
+      <option name="number" value="00014" />
+      <option name="presentableId" value="LOCAL-00014" />
+      <option name="project" value="LOCAL" />
+      <updated>1766014435379</updated>
+    </task>
+    <option name="localTasksCounter" value="15" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -494,7 +501,8 @@
     <MESSAGE value="No login needed for using the UI when using the old v1 cloud&#10;Added requirements for decoding the newer formats&#10;Fixed bug that lead to GIFs having the last column as first column" />
     <MESSAGE value="Add category dropdown menu&#10;Added start number selection&#10;Fixed bug when handling category" />
     <MESSAGE value="escape percent symbol in file name so it can be handled by home assistant" />
-    <option name="LAST_COMMIT_MESSAGE" value="escape percent symbol in file name so it can be handled by home assistant" />
+    <MESSAGE value="Made customtkinter also optional for function with server only&#10;Remove the change permission feature&#10;Increased timeout of server" />
+    <option name="LAST_COMMIT_MESSAGE" value="Made customtkinter also optional for function with server only&#10;Remove the change permission feature&#10;Increased timeout of server" />
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/OldDivoomCloud$backend_server.coverage" NAME="backend_server Coverage Results" MODIFIED="1765841221176" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/" />
