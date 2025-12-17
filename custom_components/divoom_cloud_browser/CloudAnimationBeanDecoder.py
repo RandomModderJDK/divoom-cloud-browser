@@ -1268,7 +1268,7 @@ class CloudGalleryCategory(Enum):
 
 # This is used for the timebox mini and timebox (maybe also timebox evo idk)
 # 0 means 11px and 1 means 16px
-def fetch_cloud_gallery_list_v1(page=1, per_page=24, start_num=None, end_num=None, category: CloudGalleryCategory = None, file_size=0):
+def fetch_cloud_gallery_list_v1(page=1, per_page=24, start_num=None, end_num=None, category = None, file_size=0):
     if category is None:
         category = CloudGalleryCategory.NEW
     global DIV_USER_ID, DIV_TOKEN
@@ -1288,7 +1288,7 @@ def fetch_cloud_gallery_list_v1(page=1, per_page=24, start_num=None, end_num=Non
         return [], 1
 
     payload = {
-        "Category": category.value,
+        "Category": category if isinstance(category, int) else category.value,
         "Command": "GetCategoryFileList",
         "DeviceId": 0,
         "EndNum": end_num,
@@ -1301,27 +1301,28 @@ def fetch_cloud_gallery_list_v1(page=1, per_page=24, start_num=None, end_num=Non
 
     headers = {'Connection': 'close', 'Content-Type': 'application/json; charset=utf-8', 'User-Agent': 'okhttp/3.12.13',
                'Accept-Encoding': 'gzip'}
-    try:
-        logging.info(f"Fetching (old cloud) Page {page} (Start:{start_num}-End:{end_num}) category {category}...")
-        r = requests.post(url, json=payload, headers=headers, timeout=10)
-        data = r.json()
+    for _ in range(0,3):
+        try:
+            logging.info(f"Fetching (old cloud) Page {page} (Start:{start_num}-End:{end_num}) category {category}...")
+            r = requests.post(url, json=payload, headers=headers, timeout=10)
+            data = r.json()
 
-        if data.get("ReturnCode") == 0:
-            file_list = data.get("FileList", [])
+            if data.get("ReturnCode") == 0:
+                file_list = data.get("FileList", [])
 
-            if len(file_list) >= per_page:
-                total_pages = page + 1
+                if len(file_list) >= per_page:
+                    total_pages = page + 1
+                else:
+                    # Less than 24 items means we reached the end.
+                    total_pages = page
+
+                return file_list, total_pages
             else:
-                # Less than 24 items means we reached the end.
-                total_pages = page
-
-            return file_list, total_pages
-        else:
-            logging.error(f"API Error: {data.get('ReturnMessage')}")
-            return [], 1
-    except Exception as e:
-        logging.error(f"Fetch error: {e}")
-        return [], 1
+                logging.error(f"API Error: {data.get('ReturnMessage')}")
+                return [], 1
+        except Exception as e:
+            logging.error(f"Fetch error: {e}")
+    return [], 1
 
 
 # 0 means all, 1 means 16px, 2 means 32px, 3 means 64px

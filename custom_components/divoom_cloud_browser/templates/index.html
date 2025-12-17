@@ -43,7 +43,7 @@
     }
 
 
-    .floating-checkbox {
+    .floating-box {
         position: fixed;
         bottom: 20px;
         right: 20px;
@@ -54,6 +54,14 @@
         border: 1px solid hsl(210deg 10% 40%);
         border-radius: 4px;
         z-index: 1000;
+    }
+
+    #category {
+      width: 9em;
+    }
+
+    #startNo {
+      width: 5em;
     }
 
     html {
@@ -75,10 +83,20 @@
     <title>Title</title>
 </head>
 <body>
-<div class="floating-checkbox">
-    <label>
-        <input type="checkbox" id="saveToHA"> Save to HA
-    </label>
+<div class="floating-box">
+    <label for="saveToHA">Save to HA:</label>
+    <input type="checkbox" name="saveToHA" id="saveToHA">
+
+    <label for="startNo">Start at:</label>
+    <input type="number" maxlength="7" min="0" name="startNo" id="startNo">
+
+    <label for="category">Category:</label>
+    <select name="category" id="category">
+      <option value="3">New</option>
+      <option value="2">Popular</option>
+      <option value="1">Divoom</option>
+      <option value="0">Own Uploads (if login is configured)</option>
+    </select>
 </div>
 <script>
     let saveToHACheckbox = document.getElementById('saveToHA');
@@ -102,6 +120,18 @@
         }
 
     };
+
+    // handle start number
+
+    let startNoDropdown = document.getElementById('startNo');
+    let initial_position_cloud = startNoDropdown.value;
+    startNoDropdown.onchange = (ev) => { initial_position_cloud = ev.target.value; refresh()};
+
+    // handle category selection
+    let categoryDropdown = document.getElementById('category');
+    let category = categoryDropdown.value;
+    categoryDropdown.onchange = (ev) => { category = ev.target.value; refresh()};
+
 </script>
 <!--
   Normally, I'd use something like
@@ -118,14 +148,15 @@
     // load more elements
     const when_load_more = "20%"
 
-    let start_number = 0;
+    let current_position_cloud = initial_position_cloud;
     let observer = null;
     const apiCallToFetchData = async (num_elements) => {
         // Define end number and fetch the file metadata in a category
-        const end_number = start_number + num_elements
+        const end_number = current_position_cloud + num_elements
         const response = await fetch('/metadata_list?' + new URLSearchParams({
                 pixel_size: 11,
-                start_no: start_number,
+                start_no: current_position_cloud,
+                category: category,
                 end_no: end_number,
             }).toString(), {
             method: 'GET',
@@ -159,7 +190,7 @@
                 let addId = index === media_list.length - 1 ? 'id="infiniteScroll"' : "";
                 return `<li onclick="saveMedia('${file_id}')" class="day"${addId}>${file_name}${img}</li>`;
             }).join("\n");
-            start_number += media_list.length
+            current_position_cloud += media_list.length
 
             // Add observer
             const newTarget = document.getElementById('infiniteScroll');
@@ -205,15 +236,31 @@
         }
     };
     setupObserver()
-    // Load the first few elements
-    apiCallToFetchData(150).then((success) => {
-        if (success === true) {
-            console.log("Request successful. Fetched more elements");
-            return;
+
+    const refresh = () => {
+        // Clear every existing element
+        let list = document.getElementById('list');
+        // Unobserve the element
+        const target = document.getElementById('infiniteScroll');
+        if (target) {
+            observer.unobserve(target);
+            // Reset the "fetch More" marker
+            document.getElementById('infiniteScroll').removeAttribute("id");
         }
-        console.log("Request failed. Could not fetch more elements")
-        // TODO: handle failed request
-    });
+        list.innerHTML = ""
+        current_position_cloud = initial_position_cloud
+
+        // Load the first few elements
+        apiCallToFetchData(100).then((success) => {
+            if (success === true) {
+                console.log("Request successful. Fetched more elements");
+                return;
+            }
+            console.log("Request failed. Could not fetch more elements")
+            // TODO: handle failed request
+        });
+    }
+    refresh()
 </script>
 </body>
 </html>

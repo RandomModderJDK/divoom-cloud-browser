@@ -106,7 +106,7 @@ GID = grp.getgrnam("user").gr_gid
 @app.route('/export_to_ha/<path:file_id>')
 async def save_on_server(file_id):
     global EXPORT_TO_HA_FOLDER
-    # TODO: utilize the cache from flask that must have cached this requests becauuse nobody would export a random id to ha
+    # TODO: utilize the cache from flask that must have cached this requests because nobody would export a random id to ha
     result = await download_and_export_as_png_or_gif_send_file_response(file_id, server_save_dir=EXPORT_TO_HA_FOLDER)
     if not isinstance(result, str):
         return jsonify({'success': False, 'msg': result})
