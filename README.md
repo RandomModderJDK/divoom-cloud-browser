@@ -17,7 +17,17 @@ The best thing? You don't even need an account!
 4. Restart home assistant
 5. Open up `http://<host_ip>:5000`
 Optional:
-6. Add a web view card for this address on a dashboard and make it as big as possible to browse the gallery directly in HA
+6. Add a web view card for this address on a dashboard and make it as big as possible to browse the gallery directly in HA:
+```yaml
+type: grid
+cards:
+  - type: iframe
+    url: http://<host_ip>:5000
+    aspect_ratio: 100%
+    grid_options:
+      columns: full
+      rows: 12
+```
 7. Set up a media folder to view the assets on the server:
 ```yaml
 homeassistant:
