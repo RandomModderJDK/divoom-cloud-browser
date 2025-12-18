@@ -18,7 +18,7 @@
 
     .day {
         display: grid;
-        //place-content: center;
+    / / place-content: center;
         border: 2px solid hsl(210deg 8% 50%);
         border-radius: 4px;
         color: white;
@@ -57,11 +57,11 @@
     }
 
     #category {
-      width: 9em;
+        width: 9em;
     }
 
     #startNo {
-      width: 5em;
+        width: 5em;
     }
 
     html {
@@ -92,10 +92,10 @@
 
     <label for="category">Category:</label>
     <select name="category" id="category">
-      <option value="3">New</option>
-      <option value="2">Popular</option>
-      <option value="1">Divoom</option>
-      <option value="0">Own Uploads (if login is configured)</option>
+        <option value="3">New</option>
+        <option value="2">Popular</option>
+        <option value="1">Divoom</option>
+        <option value="0">Own Uploads (if login is configured)</option>
     </select>
 </div>
 <script>
@@ -114,9 +114,9 @@
         let json_response = await response.json()
         if (json_response.success) {
             // TODO: give better feedback than an alert
-            alert("Successfully saved media to: \n"+json_response.file_name)
+            alert("Successfully saved media to: \n" + json_response.file_name)
         } else {
-            alert("Could not save media. Response:\n"+json_response)
+            alert("Could not save media. Response:\n" + json_response)
         }
 
     };
@@ -125,12 +125,18 @@
 
     let startNoDropdown = document.getElementById('startNo');
     let initial_position_cloud = Number(startNoDropdown.value);
-    startNoDropdown.onchange = (ev) => { initial_position_cloud = Number(ev.target.value); refresh()};
+    startNoDropdown.onchange = (ev) => {
+        initial_position_cloud = Number(ev.target.value);
+        refresh()
+    };
 
     // handle category selection
     let categoryDropdown = document.getElementById('category');
-    let category = categoryDropdown.value;
-    categoryDropdown.onchange = (ev) => { category = ev.target.value; refresh()};
+    let category = Number(categoryDropdown.value);
+    categoryDropdown.onchange = (ev) => {
+        category = Number(ev.target.value);
+        refresh()
+    };
 
 </script>
 <!--
@@ -143,7 +149,7 @@
 </ol>
 <script async>
 
-    const fetch_at_once = 20*3
+    const fetch_at_once = 20 * 3
     // if the scroll marking element is in the next 20% of the viewport:
     // load more elements
     const when_load_more = "20%"
@@ -153,13 +159,13 @@
     const apiCallToFetchData = async (num_elements) => {
         // Define end number and fetch the file metadata in a category
         const end_number = current_position_cloud + num_elements
-        console.log("Fetch elements from " + current_position_cloud + " to " +end_number + " in category " + category);
+        console.log("Fetch elements from " + current_position_cloud + " to " + end_number + " in category " + category);
         const response = await fetch('/metadata_list?' + new URLSearchParams({
-                pixel_size: 11,
-                start_no: current_position_cloud,
-                category: category,
-                end_no: end_number,
-            }).toString(), {
+            pixel_size: 11,
+            start_no: current_position_cloud,
+            category: category,
+            end_no: end_number,
+        }).toString(), {
             method: 'GET',
             headers: {
                 'Content-Type': 'application/json'
