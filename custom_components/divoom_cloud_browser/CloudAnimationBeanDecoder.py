@@ -1,4 +1,32 @@
+# Doug Farmer had the intent to open source its work for everyone free to use and to contribute back.
+# I (RandomModderJDK) am releasing my code (changes) under the AGPL-3.0 license (https://opensource.org/license/AGPL-3.0).
+# To differentiate between my and his code, compare the initial commit containing his original file with the latest commit
+
+# hass-divoom-cloud-browser - browse the (old) divoom cloud via a website and directly add media to a folder on the server
+# Copyright (C) 2025  RandomModderJDK
 #
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+# I edited the following things in comparison to Doug Farmer's version:
+# 1. Add decoding schemes for the old divoom cloud (timebox mini 11px and timebox 16px variant)
+# 2. Add GUI option to use this old cloud (even without account)
+# 3. Try to implement different categories but this does not work correctly
+# 4. Differentiate between the two list functions for the new and old cloud
+# 5. Made the tkinter & pixoo dependencies optional and the decoding and list method
+# The full changes can be obtained with the git history
+#
+# Original description from repo (https://github.com/tidyhf/Pixoo64-Advanced-Tools):
 # Pixoo 64 Advanced Tools by Doug Farmer (v3.1)
 #
 # A Python application with a graphical user interface (GUI) to control a Divoom Pixoo 64 display.

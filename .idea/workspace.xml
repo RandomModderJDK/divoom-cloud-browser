@@ -1,10 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="ChangeListManager">
-    <list default="true" id="5a0c0257-c4bd-40ca-bb2d-bd8865945b81" name="Changes" comment="Convert value of start number and category to Number&#10;Reformatted code">
+    <list default="true" id="5a0c0257-c4bd-40ca-bb2d-bd8865945b81" name="Changes" comment="Added the titles to save the save name">
+      <change afterPath="$PROJECT_DIR$/LICENSE" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/CloudAnimationBeanDecoder.py" beforeDir="false" afterPath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/CloudAnimationBeanDecoder.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/__init__.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/backend_server.py" beforeDir="false" afterPath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/backend_server.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/templates/calendar_without_infinite_scroll.html" beforeDir="false" afterPath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/templates/calendar_without_infinite_scroll.html" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/templates/index.html" beforeDir="false" afterPath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/templates/index.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/templates/number_elements_without_api_endpoint.html" beforeDir="false" afterPath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/templates/number_elements_without_api_endpoint.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/test.py" beforeDir="false" afterPath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/test.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -48,30 +55,31 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;DefaultHtmlFileTemplate&quot;: &quot;HTML File&quot;,
-    &quot;Flask server.OldDivoomCloud.executor&quot;: &quot;Run&quot;,
-    &quot;HTTP Request.generated-requests | #1.executor&quot;: &quot;Run&quot;,
-    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
-    &quot;Python.CloudAnimationBeanDecoder.executor&quot;: &quot;Run&quot;,
-    &quot;Python.__init__.executor&quot;: &quot;Run&quot;,
-    &quot;Python.backend_server.executor&quot;: &quot;Run&quot;,
-    &quot;Python.main.executor&quot;: &quot;Run&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
-    &quot;SHARE_PROJECT_CONFIGURATION_FILES&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;master&quot;,
-    &quot;last_opened_file_path&quot;: &quot;/home/user/QubesIncoming/lan-access/divoom_cloud_browser&quot;,
-    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
-    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
-    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
-    &quot;settings.editor.selected.configurable&quot;: &quot;preferences.sourceCode&quot;,
-    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "DefaultHtmlFileTemplate": "HTML File",
+    "Flask server.OldDivoomCloud.executor": "Run",
+    "HTTP Request.generated-requests | #1.executor": "Run",
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "Python.CloudAnimationBeanDecoder.executor": "Run",
+    "Python.__init__.executor": "Run",
+    "Python.backend_server.executor": "Run",
+    "Python.main.executor": "Run",
+    "Python.python custom_components/divoom_cloud_browser/CloudAnimationBeanDecoder.py.executor": "Run",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "SHARE_PROJECT_CONFIGURATION_FILES": "true",
+    "git-widget-placeholder": "main",
+    "last_opened_file_path": "/home/user/QubesIncoming/lan-access/divoom_cloud_browser",
+    "node.js.detected.package.eslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "nodejs_package_manager_path": "npm",
+    "settings.editor.selected.configurable": "preferences.sourceCode",
+    "vue.rearranger.settings.migration": "true"
   }
-}</component>
+}]]></component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="$PROJECT_DIR$/templates" />
@@ -95,7 +103,7 @@
       </map>
     </option>
   </component>
-  <component name="RunManager" selected="Flask server.OldDivoomCloud">
+  <component name="RunManager" selected="Python.python custom_components/divoom_cloud_browser/CloudAnimationBeanDecoder.py">
     <configuration name="generated-requests | #1" type="HttpClient.HttpRequestRunConfigurationType" factoryName="HTTP Request" temporary="true" nameIsGenerated="true" path="$APPLICATION_CONFIG_DIR$/scratches/generated-requests.http" executionIdentifier="#1" runType="Run single request">
       <method v="2" />
     </configuration>
@@ -115,30 +123,6 @@
       <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
       <option name="RUN_TOOL" value="" />
       <option name="SCRIPT_NAME" value="$PROJECT_DIR$/custom_components/divoom_cloud_browser/CloudAnimationBeanDecoder.py" />
-      <option name="PARAMETERS" value="" />
-      <option name="SHOW_COMMAND_LINE" value="false" />
-      <option name="EMULATE_TERMINAL" value="false" />
-      <option name="MODULE_MODE" value="false" />
-      <option name="REDIRECT_INPUT" value="false" />
-      <option name="INPUT_FILE" value="" />
-      <method v="2" />
-    </configuration>
-    <configuration name="CloudAnimationBeanDecoder2" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
-      <module name="OldDivoomCloud" />
-      <option name="ENV_FILES" value="" />
-      <option name="INTERPRETER_OPTIONS" value="" />
-      <option name="PARENT_ENVS" value="true" />
-      <envs>
-        <env name="PYTHONUNBUFFERED" value="1" />
-      </envs>
-      <option name="SDK_HOME" value="" />
-      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
-      <option name="IS_MODULE_SDK" value="true" />
-      <option name="ADD_CONTENT_ROOTS" value="true" />
-      <option name="ADD_SOURCE_ROOTS" value="true" />
-      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
-      <option name="RUN_TOOL" value="" />
-      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/CloudAnimationBeanDecoder2.py" />
       <option name="PARAMETERS" value="" />
       <option name="SHOW_COMMAND_LINE" value="false" />
       <option name="EMULATE_TERMINAL" value="false" />
@@ -267,7 +251,7 @@
       <option name="INPUT_FILE" value="" />
       <method v="2" />
     </configuration>
-    <configuration name="test" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+    <configuration name="python custom_components/divoom_cloud_browser/CloudAnimationBeanDecoder.py" type="PythonConfigurationType" factoryName="Python" temporary="true">
       <module name="OldDivoomCloud" />
       <option name="ENV_FILES" value="" />
       <option name="INTERPRETER_OPTIONS" value="" />
@@ -282,7 +266,7 @@
       <option name="ADD_SOURCE_ROOTS" value="true" />
       <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
       <option name="RUN_TOOL" value="" />
-      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/test.py" />
+      <option name="SCRIPT_NAME" value="custom_components/divoom_cloud_browser/CloudAnimationBeanDecoder.py" />
       <option name="PARAMETERS" value="" />
       <option name="SHOW_COMMAND_LINE" value="false" />
       <option name="EMULATE_TERMINAL" value="false" />
@@ -328,19 +312,18 @@
     <list>
       <item itemvalue="Flask server.OldDivoomCloud" />
       <item itemvalue="HTTP Request.generated-requests | #1" />
-      <item itemvalue="Python.test" />
+      <item itemvalue="Python.python custom_components/divoom_cloud_browser/CloudAnimationBeanDecoder.py" />
       <item itemvalue="Python.__init__" />
       <item itemvalue="Python.backend_server" />
       <item itemvalue="Python.CloudAnimationBeanDecoder" />
-      <item itemvalue="Python.CloudAnimationBeanDecoder2" />
     </list>
     <recent_temporary>
       <list>
+        <item itemvalue="Python.python custom_components/divoom_cloud_browser/CloudAnimationBeanDecoder.py" />
         <item itemvalue="Python.CloudAnimationBeanDecoder" />
         <item itemvalue="Python.__init__" />
         <item itemvalue="HTTP Request.generated-requests | #1" />
         <item itemvalue="Python.backend_server" />
-        <item itemvalue="Python.CloudAnimationBeanDecoder2" />
       </list>
     </recent_temporary>
   </component>
@@ -371,7 +354,7 @@
       <workItem from="1765989002062" duration="7189000" />
       <workItem from="1766005386571" duration="10366000" />
       <workItem from="1766041550632" duration="488000" />
-      <workItem from="1766055916307" duration="3006000" />
+      <workItem from="1766055916307" duration="8801000" />
     </task>
     <task id="LOCAL-00001" summary="initial commit">
       <option name="closed" value="true" />
@@ -517,11 +500,30 @@
       <option name="project" value="LOCAL" />
       <updated>1766059287818</updated>
     </task>
-    <option name="localTasksCounter" value="19" />
+    <task id="LOCAL-00019" summary="Added the titles to save the save name">
+      <option name="closed" value="true" />
+      <created>1766061482375</created>
+      <option name="number" value="00019" />
+      <option name="presentableId" value="LOCAL-00019" />
+      <option name="project" value="LOCAL" />
+      <updated>1766061482375</updated>
+    </task>
+    <option name="localTasksCounter" value="20" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
+  </component>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="TAB_STATES">
+      <map>
+        <entry key="MAIN">
+          <value>
+            <State />
+          </value>
+        </entry>
+      </map>
+    </option>
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="initial commit" />
@@ -541,13 +543,15 @@
     <MESSAGE value="Corrected mistake" />
     <MESSAGE value="Convert value of start number to Number" />
     <MESSAGE value="Convert value of start number and category to Number&#10;Reformatted code" />
-    <option name="LAST_COMMIT_MESSAGE" value="Convert value of start number and category to Number&#10;Reformatted code" />
+    <MESSAGE value="Added the titles to save the save name" />
+    <option name="LAST_COMMIT_MESSAGE" value="Added the titles to save the save name" />
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/OldDivoomCloud$backend_server.coverage" NAME="backend_server Coverage Results" MODIFIED="1765841221176" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/" />
-    <SUITE FILE_PATH="coverage/OldDivoomCloud$OldDivoomCloud.coverage" NAME="OldDivoomCloud Coverage Results" MODIFIED="1766061435968" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
+    <SUITE FILE_PATH="coverage/OldDivoomCloud$python_custom_components_divoom_cloud_browser_CloudAnimationBeanDecoder_py.coverage" NAME="python custom_components/divoom_cloud_browser/CloudAnimationBeanDecoder.py Coverage Results" MODIFIED="1766067478099" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
+    <SUITE FILE_PATH="coverage/OldDivoomCloud$OldDivoomCloud.coverage" NAME="OldDivoomCloud Coverage Results" MODIFIED="1766061446420" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
     <SUITE FILE_PATH="coverage/OldDivoomCloud$main.coverage" NAME="main Coverage Results" MODIFIED="1765748038497" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
     <SUITE FILE_PATH="coverage/OldDivoomCloud$__init__.coverage" NAME="__init__ Coverage Results" MODIFIED="1765938072641" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
-    <SUITE FILE_PATH="coverage/OldDivoomCloud$CloudAnimationBeanDecoder.coverage" NAME="CloudAnimationBeanDecoder Coverage Results" MODIFIED="1766010630250" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
+    <SUITE FILE_PATH="coverage/OldDivoomCloud$CloudAnimationBeanDecoder.coverage" NAME="CloudAnimationBeanDecoder Coverage Results" MODIFIED="1766067454005" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
   </component>
 </project>
