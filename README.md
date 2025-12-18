@@ -53,9 +53,9 @@ You can also use the tkinter GUI mostly copied from [this](https://github.com/ti
 I added an old (v1) cloud checkbox that enables you to use the older cloud API (without authentication). 
 If you click on the thumbnails, you can also export media to your desired saving location.
 
-## Run GUI
+### Run GUI
 `python custom_components/divoom_cloud_browser/CloudAnimationBeanDecoder.py `
 
-## Supported media on the tkinter GUI (GUI is untested except the cloud gallery page)
+### Supported media on the tkinter GUI (GUI is untested except the cloud gallery page)
 - cloud v1: 11x11px & 16x16px animations and pictures
 - cloud v2: 16x16px, 32x32px & 64x64px animations and pictures
