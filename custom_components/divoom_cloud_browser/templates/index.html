@@ -124,8 +124,8 @@
     // handle start number
 
     let startNoDropdown = document.getElementById('startNo');
-    let initial_position_cloud = startNoDropdown.value;
-    startNoDropdown.onchange = (ev) => { initial_position_cloud = ev.target.value; refresh()};
+    let initial_position_cloud = Number(startNoDropdown.value);
+    startNoDropdown.onchange = (ev) => { initial_position_cloud = Number(ev.target.value); refresh()};
 
     // handle category selection
     let categoryDropdown = document.getElementById('category');
@@ -153,6 +153,7 @@
     const apiCallToFetchData = async (num_elements) => {
         // Define end number and fetch the file metadata in a category
         const end_number = current_position_cloud + num_elements
+        console.log("Fetch elements from " + current_position_cloud + " to " +end_number + " in category " + category);
         const response = await fetch('/metadata_list?' + new URLSearchParams({
                 pixel_size: 11,
                 start_no: current_position_cloud,
@@ -247,8 +248,8 @@
             // Reset the "fetch More" marker
             document.getElementById('infiniteScroll').removeAttribute("id");
         }
-        list.innerHTML = ""
-        current_position_cloud = initial_position_cloud
+        list.innerHTML = "";
+        current_position_cloud = initial_position_cloud;
 
         // Load the first few elements
         apiCallToFetchData(100).then((success) => {
