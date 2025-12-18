@@ -98,17 +98,17 @@ async def cdn(file_id):
     return result
 
 # same as "export" endpoint but save the images in the EXPORT_TO_HA_FOLDER on the backend
-@app.route('/export_to_ha/<path:file_id>')
-async def save_on_server(file_id):
+@app.route('/export_to_ha/<name>/<path:file_id>')
+async def save_on_server(name, file_id):
     global EXPORT_TO_HA_FOLDER
     # TODO: utilize the cache from flask that must have cached this requests because nobody would export a random id to ha
-    result = await download_and_export_as_png_or_gif_send_file_response(file_id, server_save_dir=EXPORT_TO_HA_FOLDER)
+    result = await download_and_export_as_png_or_gif_send_file_response(file_id, file_prefix=name, server_save_dir=EXPORT_TO_HA_FOLDER)
     if not isinstance(result, str):
         return jsonify({'success': False, 'msg': result})
 
     return jsonify({'success': True, 'file_name': result})
 
-async def download_and_export_as_png_or_gif_send_file_response(file_id, file_name="", server_save_dir=None):
+async def download_and_export_as_png_or_gif_send_file_response(file_id, file_name="", file_prefix="", server_save_dir=None):
     """download .dat, extract frames, and update the button."""
     safe_name = None
     try:
@@ -131,7 +131,7 @@ async def download_and_export_as_png_or_gif_send_file_response(file_id, file_nam
                 # Sanitize filename
                 safe_name = "".join(c for c in file_name if c.isalnum() or c in (" ", "_", "-")).rstrip()
                 if not safe_name or safe_name == "":
-                    safe_name = urllib.parse.quote_plus(file_id).replace("%", "_") # replace the percent symbol because home assistant cannot show images with percent in it
+                    safe_name = urllib.parse.quote_plus(file_prefix+ "#" +file_id).replace("%", "_") # replace the percent symbol because home assistant cannot show images with percent in it
 
                 img_io = BytesIO()
                 if pixel_bean.total_frames > 1:

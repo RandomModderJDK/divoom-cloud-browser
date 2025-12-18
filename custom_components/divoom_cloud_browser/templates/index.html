@@ -103,10 +103,10 @@
     let shouldSaveToHA = saveToHACheckbox.checked;
     saveToHACheckbox.onchange = (ev) => shouldSaveToHA = ev.target.checked;
 
-    const saveMedia = async (file_id) => {
-        console.log(file_id + " should be saved to " + (shouldSaveToHA ? "HA" : "browser"))
+    const saveMedia = async (file_name, file_id) => {
+        console.log(file_id + "("+file_name+")"+ " should be saved to " + (shouldSaveToHA ? "HA" : "browser"))
         if (!shouldSaveToHA) return; // TODO: maybe add download option and not just quit
-        const response = await fetch('/export_to_ha/' + file_id, {
+        const response = await fetch('/export_to_ha/' + file_name + '/' + file_id, {
             headers: {
                 'Content-Type': 'application/json'
             }
@@ -195,7 +195,7 @@
 
                 let img = `<img decoding="async" src="/export/${file_id}" alt="${file_name}" />`
                 let addId = index === media_list.length - 1 ? 'id="infiniteScroll"' : "";
-                return `<li onclick="saveMedia('${file_id}')" class="day"${addId}>${file_name}${img}</li>`;
+                return `<li onclick="saveMedia('${file_name}', '${file_id}')" class="day"${addId}>${file_name}${img}</li>`;
             }).join("\n");
             current_position_cloud += media_list.length
 
