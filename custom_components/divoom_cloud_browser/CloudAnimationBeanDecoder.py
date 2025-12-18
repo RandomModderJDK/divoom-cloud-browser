@@ -2,7 +2,7 @@
 # I (RandomModderJDK) am releasing my code (changes) under the AGPL-3.0 license (https://opensource.org/license/AGPL-3.0).
 # To differentiate between my and his code, compare the initial commit containing his original file with the latest commit
 
-# hass-divoom-cloud-browser - browse the (old) divoom cloud via a website and directly add media to a folder on the server
+# divoom-cloud-browser - browse the (old) divoom cloud via a website and directly add media to a folder on the server
 # Copyright (C) 2025  RandomModderJDK
 #
 # This program is free software: you can redistribute it and/or modify

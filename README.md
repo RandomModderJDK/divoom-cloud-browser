@@ -7,6 +7,8 @@ This home assistant integration spins up a web server to host a website.
 On this website you can easily browse and export PNG and GIFs to the "pixelart" folder in the HA config folder.<br>
 The best thing? You don't even need an account!
 
+NOTE: this product is not affiliated with nor endorsed by Divoom or Home Assistant 
+
 #### Supported media on the web page
 - cloud v1: 11x11px animations and pictures
 

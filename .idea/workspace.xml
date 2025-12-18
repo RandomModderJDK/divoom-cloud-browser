@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="ChangeListManager">
-    <list default="true" id="5a0c0257-c4bd-40ca-bb2d-bd8865945b81" name="Changes" comment="Added the titles to save the save name">
-      <change afterPath="$PROJECT_DIR$/LICENSE" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
+    <list default="true" id="5a0c0257-c4bd-40ca-bb2d-bd8865945b81" name="Changes" comment="Added example dashboard configuration">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/LICENSE" beforeDir="false" afterPath="$PROJECT_DIR$/LICENSE" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/CloudAnimationBeanDecoder.py" beforeDir="false" afterPath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/CloudAnimationBeanDecoder.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/__init__.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/backend_server.py" beforeDir="false" afterPath="$PROJECT_DIR$/custom_components/divoom_cloud_browser/backend_server.py" afterDir="false" />
@@ -354,7 +354,7 @@
       <workItem from="1765989002062" duration="7189000" />
       <workItem from="1766005386571" duration="10366000" />
       <workItem from="1766041550632" duration="488000" />
-      <workItem from="1766055916307" duration="8801000" />
+      <workItem from="1766055916307" duration="9789000" />
     </task>
     <task id="LOCAL-00001" summary="initial commit">
       <option name="closed" value="true" />
@@ -508,7 +508,23 @@
       <option name="project" value="LOCAL" />
       <updated>1766061482375</updated>
     </task>
-    <option name="localTasksCounter" value="20" />
+    <task id="LOCAL-00020" summary="Added LICENSE and README.md">
+      <option name="closed" value="true" />
+      <created>1766067536900</created>
+      <option name="number" value="00020" />
+      <option name="presentableId" value="LOCAL-00020" />
+      <option name="project" value="LOCAL" />
+      <updated>1766067536900</updated>
+    </task>
+    <task id="LOCAL-00021" summary="Added example dashboard configuration">
+      <option name="closed" value="true" />
+      <created>1766067701652</created>
+      <option name="number" value="00021" />
+      <option name="presentableId" value="LOCAL-00021" />
+      <option name="project" value="LOCAL" />
+      <updated>1766067701652</updated>
+    </task>
+    <option name="localTasksCounter" value="22" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -544,7 +560,9 @@
     <MESSAGE value="Convert value of start number to Number" />
     <MESSAGE value="Convert value of start number and category to Number&#10;Reformatted code" />
     <MESSAGE value="Added the titles to save the save name" />
-    <option name="LAST_COMMIT_MESSAGE" value="Added the titles to save the save name" />
+    <MESSAGE value="Added LICENSE and README.md" />
+    <MESSAGE value="Added example dashboard configuration" />
+    <option name="LAST_COMMIT_MESSAGE" value="Added example dashboard configuration" />
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/OldDivoomCloud$backend_server.coverage" NAME="backend_server Coverage Results" MODIFIED="1765841221176" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/" />

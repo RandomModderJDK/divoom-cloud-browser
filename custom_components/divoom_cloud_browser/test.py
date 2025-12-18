@@ -1,4 +1,4 @@
-# hass-divoom-cloud-browser - browse the (old) divoom cloud via a website and directly add media to a folder on the server
+# cloud-browser - browse the (old) divoom cloud via a website and directly add media to a folder on the server
 # Copyright (C) 2025  RandomModderJDK
 #
 # This program is free software: you can redistribute it and/or modify
