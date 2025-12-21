@@ -161,6 +161,7 @@ async def download_and_export_as_png_or_gif_send_file_response(file_id, file_nam
                     if app.debug or server_save_dir is not None:
                         if not os.path.exists(server_save_dir): os.makedirs(server_save_dir)
                         safe_name = safe_name + ".gif"
+                        img_io.seek(0)
                         with open(server_save_dir + "/" + safe_name, "wb") as f:
                             f.write(img_io.read())
                         logging.info("[Thumb] Saved gif to "+server_save_dir+"/"+safe_name)
@@ -175,6 +176,7 @@ async def download_and_export_as_png_or_gif_send_file_response(file_id, file_nam
                     if app.debug or server_save_dir is not None:
                         if not os.path.exists(server_save_dir): os.makedirs(server_save_dir)
                         safe_name = safe_name + ".png"
+                        img_io.seek(0)
                         img.save(server_save_dir+"/"+safe_name, "PNG")
 
                     if app.debug or server_save_dir is None:
